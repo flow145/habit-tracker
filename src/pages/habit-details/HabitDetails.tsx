@@ -6,7 +6,8 @@ import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRoute } from 'wouter'
 
-import { useHabitData, useHabitStore } from '~/entities/habit'
+import { useHabit, useHabitData } from '~/entities/habit'
+import { usePersistenceStatus } from '~/shared/api'
 import { usePageTitle } from '~/shared/lib'
 import { Path } from '~/shared/routes'
 import { Button } from '~/shared/ui/Button'
@@ -23,9 +24,11 @@ export const HabitDetails = () => {
   const calendarViewportRef = useRef<HTMLDivElement>(null)
   const [, params] = useRoute('/:id')
   const habitId = params?.id ?? ''
-  const hydrationStatus = useHabitStore((state) => state.hydrationStatus)
-  const habit = useHabitStore((state) => state.habitsById[habitId])
+  const habit = useHabit(habitId)
   const { strengths } = useHabitData(habitId)
+  const persistenceStatus = usePersistenceStatus()
+
+  const isLoading = persistenceStatus === 'loading'
   const strength = Math.round((strengths.at(-1) ?? 0) * 100)
 
   usePageTitle(t('HabitDetails.title'))
@@ -49,7 +52,7 @@ export const HabitDetails = () => {
     />
   )
 
-  if (hydrationStatus !== 'ready')
+  if (isLoading)
     return <Layout title={t('HabitDetails.title')} startSlot={startSlot} endSlot={endSlot} />
 
   if (!habit)

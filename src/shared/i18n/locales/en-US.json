@@ -7,9 +7,10 @@
     "delete": "Delete"
   },
   "notifications": {
-    "initFailed": "Couldn’t initialize the app.",
-    "updateBlocked": "Update pending, please close all the other Habit Tracker tabs",
+    "loadFailed": "Couldn’t load your data. Changes won’t be saved on this device.",
     "changeFailed": "Couldn’t save your changes. Please try again.",
+    "habitNotFound": "This habit no longer exists. It may have been deleted on another device or tab.",
+    "saveFailed": "Couldn’t save your changes on this device.",
     "storageFull": "Storage is full. Your change wasn’t saved",
     "habitAdded": "Habit added",
     "accountDeleted": "Account deleted",

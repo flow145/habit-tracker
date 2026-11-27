@@ -2,7 +2,7 @@ import { clsx } from 'clsx'
 import { type CSSProperties, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { buildComputedEntries, getNextStatus, useHabitStore } from '~/entities/habit'
+import { buildComputedEntries, getNextStatus, useHabit, useHabitEntries } from '~/entities/habit'
 import { Day, useCurrentDay } from '~/shared/lib'
 
 import styles from './YearGrid.module.css'
@@ -11,7 +11,6 @@ export const FIRST_DAY_OF_WEEK = 1
 export const DAYS_IN_WEEK = 7
 const DAY_SIZE = { view: 24, edit: 40 }
 const DAY_GAP = { view: 2, edit: 4 }
-const EMPTY_ENTRIES = {}
 
 const getYearStart = (year: number) =>
   Day.fromParts({ year, month: 0, day: 1 }).startOfWeek(FIRST_DAY_OF_WEEK)
@@ -38,8 +37,8 @@ interface YearGridProps {
 
 export const YearGrid = ({ habitId, year, mode, onToggleDay, style }: YearGridProps) => {
   const { t } = useTranslation()
-  const habit = useHabitStore((state) => state.habitsById[habitId])
-  const entries = useHabitStore((state) => state.entriesByHabitId[habitId] ?? EMPTY_ENTRIES)
+  const habit = useHabit(habitId)
+  const entries = useHabitEntries(habitId)
   const today = useCurrentDay()
   const start = getYearStart(year)
   const end = getYearEnd(year, today)

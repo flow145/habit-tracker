@@ -10,10 +10,11 @@ import {
   type ComputedStatus,
   getNextStatus,
   toggleDay,
+  useHabit,
   useHabitData,
-  useHabitStore,
 } from '~/entities/habit'
-import { Day, isErrorNamed } from '~/shared/lib'
+import { EntityNotFoundError } from '~/shared/api'
+import { Day } from '~/shared/lib'
 import { showSnackbar } from '~/shared/ui/Snackbar'
 
 import styles from './HabitItem.module.css'
@@ -33,7 +34,7 @@ export interface HabitItemProps {
 
 export const HabitItem = ({ habitId, range }: HabitItemProps) => {
   const { t } = useTranslation()
-  const habit = useHabitStore((state) => state.habitsById[habitId ?? ''])
+  const habit = useHabit(habitId)
   const { computedEntries, strengths } = useHabitData(habitId)
   const strength = Math.round((strengths.at(-1) ?? 0) * 100)
   const start = range.start.value
@@ -61,16 +62,18 @@ export const HabitItem = ({ habitId, range }: HabitItemProps) => {
   }
 
   const handleToggleDay = (day: Day) => {
-    toggleDay({ habitId, day }).catch((error: unknown) => {
+    try {
+      toggleDay({ habitId, day })
+    } catch (error) {
       console.error(error)
       showSnackbar(
         t(
-          isErrorNamed(error, 'QuotaExceededError')
-            ? 'notifications.storageFull'
+          error instanceof EntityNotFoundError
+            ? 'notifications.habitNotFound'
             : 'notifications.changeFailed',
         ),
       )
-    })
+    }
   }
 
   return (

@@ -6,10 +6,3 @@ export class EntityNotFoundError extends Error {
     this.name = 'EntityNotFoundError'
   }
 }
-
-export class EntityConflictError extends Error {
-  constructor(entity: Entity, id: string, options?: ErrorOptions) {
-    super(`${entity} ${id} conflicts with existing data`, options)
-    this.name = 'EntityConflictError'
-  }
-}

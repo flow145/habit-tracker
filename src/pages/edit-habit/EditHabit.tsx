@@ -4,9 +4,10 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useRoute } from 'wouter'
 
-import { deleteHabit, editHabit, useHabitStore } from '~/entities/habit'
+import { deleteHabit, editHabit, useHabit } from '~/entities/habit'
 import { HabitForm, type HabitFormValues } from '~/features/habit-editor'
-import { isErrorNamed, usePageTitle } from '~/shared/lib'
+import { EntityNotFoundError, usePersistenceStatus } from '~/shared/api'
+import { usePageTitle } from '~/shared/lib'
 import { Path } from '~/shared/routes'
 import { Button } from '~/shared/ui/Button'
 import { Dialog } from '~/shared/ui/Dialog'
@@ -22,57 +23,48 @@ export const EditHabit = () => {
   const [, navigate] = useLocation()
   const [, params] = useRoute(`${Path.EditHabit}/:id`)
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isDeleting, setIsDeleting] = useState(false)
-  const hydrationStatus = useHabitStore((state) => state.hydrationStatus)
   const habitId = params?.id
-  const habit = useHabitStore((state) => state.habitsById[habitId ?? ''])
+  const habit = useHabit(habitId ?? '')
+  const persistenceStatus = usePersistenceStatus()
+  const isLoading = persistenceStatus === 'loading'
 
   usePageTitle(t('EditHabit.title'))
 
-  const handleSubmit = async ({ name, notes, color, schedule }: HabitFormValues) => {
+  const handleSubmit = ({ name, notes, color, schedule }: HabitFormValues) => {
     if (!habitId) return
 
-    setIsSubmitting(true)
-
     try {
-      await editHabit({ id: habitId, name, notes, color, schedule })
+      editHabit({ id: habitId, name, notes, color, schedule })
       showSnackbar(t('notifications.habitUpdated'))
       navigate(`/${habitId}`, { replace: true })
     } catch (error) {
       console.error(error)
       showSnackbar(
         t(
-          isErrorNamed(error, 'QuotaExceededError')
-            ? 'notifications.storageFull'
+          error instanceof EntityNotFoundError
+            ? 'notifications.habitNotFound'
             : 'notifications.changeFailed',
         ),
       )
-    } finally {
-      setIsSubmitting(false)
     }
   }
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!habitId) return
 
-    setIsDeleting(true)
-
     try {
-      await deleteHabit(habitId)
+      deleteHabit(habitId)
       showSnackbar(t('notifications.habitDeleted'))
       navigate(Path.Home, { replace: true })
     } catch (error) {
       console.error(error)
       showSnackbar(
         t(
-          isErrorNamed(error, 'QuotaExceededError')
-            ? 'notifications.storageFull'
+          error instanceof EntityNotFoundError
+            ? 'notifications.habitNotFound'
             : 'notifications.changeFailed',
         ),
       )
-    } finally {
-      setIsDeleting(false)
     }
   }
 
@@ -89,7 +81,7 @@ export const EditHabit = () => {
         />
       }
     >
-      {hydrationStatus === 'ready' && !habit && (
+      {!isLoading && !habit && (
         <div className={styles.empty}>
           <h2 className='subheading'>{t('EditHabit.empty.text')}</h2>
           <Button as='Link' to={Path.Home}>
@@ -98,12 +90,11 @@ export const EditHabit = () => {
         </div>
       )}
 
-      {hydrationStatus === 'ready' && habit && (
+      {!isLoading && habit && (
         <>
           <HabitForm
             initialValues={habit}
             onSubmit={handleSubmit}
-            disabled={isSubmitting || isDeleting}
             additionalAction={
               <Dialog.Trigger handle={deletionDialog}>
                 <Button
@@ -112,7 +103,6 @@ export const EditHabit = () => {
                   color='danger'
                   icon={<Trash2 />}
                   aria-label={t('EditHabit.deleteLabel')}
-                  disabled={isSubmitting || isDeleting}
                 >
                   {t('shared.delete')}
                 </Button>
@@ -135,7 +125,7 @@ export const EditHabit = () => {
                   {t('EditHabit.deleteDialog.cancel')}
                 </Button>
               </Dialog.Close>
-              <Button type='button' color='danger' onClick={handleDelete} disabled={isDeleting}>
+              <Button type='button' color='danger' onClick={handleDelete}>
                 {t('shared.delete')}
               </Button>
             </div>
