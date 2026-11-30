@@ -5,7 +5,8 @@ import { type RefObject, useCallback, useLayoutEffect, useRef, useState } from '
 import { useTranslation } from 'react-i18next'
 
 import { toggleDay } from '~/entities/habit'
-import { Day, isErrorNamed, useCurrentDay } from '~/shared/lib'
+import { EntityNotFoundError } from '~/shared/api'
+import { Day, useCurrentDay } from '~/shared/lib'
 import { showSnackbar } from '~/shared/ui/Snackbar'
 
 import styles from './CompletionCalendar.module.css'
@@ -93,16 +94,18 @@ export const CompletionCalendar = ({
   }
 
   const handleToggleDay = (day: Day) => {
-    toggleDay({ habitId, day }).catch((error: unknown) => {
+    try {
+      toggleDay({ habitId, day })
+    } catch (error) {
       console.error(error)
       showSnackbar(
         t(
-          isErrorNamed(error, 'QuotaExceededError')
-            ? 'notifications.storageFull'
+          error instanceof EntityNotFoundError
+            ? 'notifications.habitNotFound'
             : 'notifications.changeFailed',
         ),
       )
-    })
+    }
   }
 
   return (

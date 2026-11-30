@@ -1,9 +1,9 @@
-export { addHabit, deleteHabit, editHabit, hydrateHabitStore, toggleDay } from './actions'
+export { addHabit, deleteHabit, editHabit, toggleDay } from './actions'
 export {
   buildComputedEntries,
   type ComputedEntry,
   type ComputedStatus,
   getNextStatus,
 } from './computed-entries'
-export { useHabitStore } from './store'
+export { type EntriesByDay, useHabit, useHabitEntries, useHabits } from './hooks'
 export { useHabitData } from './useHabitData'

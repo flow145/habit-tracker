@@ -1,122 +1,41 @@
 import { v7 as uuidv7 } from 'uuid'
-import type { StoreApi } from 'zustand'
 
 import {
+  ENTRIES_BY_HABIT_ID,
   EntityNotFoundError,
-  type Entry,
-  type Habit,
+  entryToRow,
+  getEntryRowId,
   type HabitColor,
+  type HabitIndexes,
+  type HabitStore,
+  habitToRow,
+  indexes,
+  rowToHabit,
   type Schedule,
+  store,
 } from '~/shared/api'
-import { type Day, toError } from '~/shared/lib'
-
-import { type HabitData, type HabitRepository, repository } from './repository'
-import { type HabitState, useHabitStore } from './store'
-
-type HabitStoreApi = Pick<StoreApi<HabitState>, 'getState' | 'setState'>
+import type { Day } from '~/shared/lib'
 
 export interface HabitActionDependencies {
-  store: HabitStoreApi
-  repository: HabitRepository
+  store: HabitStore
+  indexes: HabitIndexes
   now?: () => Date
   generateId?: () => string
 }
 
-const removeEntry = (entries: Record<string, Entry>, dayKey: string): Record<string, Entry> => {
-  const { [dayKey]: _, ...remaining } = entries
-  return remaining
-}
-
-const addEntryToStore = (state: HabitState, entry: Entry) => ({
-  entriesByHabitId: {
-    ...state.entriesByHabitId,
-    [entry.habitId]: {
-      ...state.entriesByHabitId[entry.habitId],
-      [entry.day]: entry,
-    },
-  },
-})
-
-const removeEntryFromStore = (
-  state: HabitState,
-  { habitId, day }: Pick<Entry, 'habitId' | 'day'>,
-) => {
-  const entries = state.entriesByHabitId[habitId]
-  if (!entries) return {}
-  return {
-    entriesByHabitId: {
-      ...state.entriesByHabitId,
-      [habitId]: removeEntry(entries, day),
-    },
-  }
-}
-
-const getHydratedState = ({
-  habits,
-  entries,
-}: HabitData): Omit<HabitState, 'hydrationStatus' | 'hydrationError'> => {
-  const habitsById = Object.fromEntries(habits.map((habit) => [habit.id, habit]))
-  const entriesByHabitId = Object.fromEntries(habits.map((habit) => [habit.id, {}])) as Record<
-    string,
-    Record<string, Entry>
-  >
-
-  for (const entry of entries) {
-    const habitEntries = entriesByHabitId[entry.habitId]
-    if (habitEntries) habitEntries[entry.day] = entry
-  }
-
-  return { habitsById, entriesByHabitId }
-}
-
 export const createHabitActions = ({
   store,
-  repository,
+  indexes,
   now = () => new Date(),
   generateId = uuidv7,
 }: HabitActionDependencies) => {
-  let hydrationPromise: Promise<void> | null = null
-  const habitQueues = new Map<string, Promise<unknown>>()
-
-  const enqueueHabitOperation = <T>(habitId: string, operation: () => Promise<T>): Promise<T> => {
-    const previous = habitQueues.get(habitId) ?? Promise.resolve()
-    const next = previous.catch(() => {}).then(operation)
-    habitQueues.set(habitId, next)
-    return next.finally(() => {
-      if (habitQueues.get(habitId) === next) habitQueues.delete(habitId)
-    })
+  const getHabit = (id: string) => {
+    const habit = rowToHabit(id, store.getRow('habits', id))
+    if (!habit) throw new EntityNotFoundError('Habit', id)
+    return habit
   }
 
-  const hydrate = async () => {
-    store.setState({ hydrationStatus: 'loading', hydrationError: null })
-
-    try {
-      const data = await repository.loadData()
-      const state = getHydratedState(data)
-      store.setState({ hydrationStatus: 'ready', hydrationError: null, ...state })
-    } catch (error) {
-      store.setState({ hydrationStatus: 'error', hydrationError: toError(error) })
-      throw error
-    }
-  }
-
-  const hydrateHabitStore = () => {
-    if (hydrationPromise) return hydrationPromise
-
-    const pending = hydrate()
-    hydrationPromise = pending
-    const clearHydrationPromise = () => {
-      if (hydrationPromise === pending) hydrationPromise = null
-    }
-    void pending.then(clearHydrationPromise, clearHydrationPromise)
-
-    return pending
-  }
-
-  const ensureHydrated = () =>
-    store.getState().hydrationStatus === 'ready' ? Promise.resolve() : hydrateHabitStore()
-
-  const addHabit = async ({
+  const addHabit = ({
     name,
     notes,
     color,
@@ -126,28 +45,30 @@ export const createHabitActions = ({
     notes?: string
     color: HabitColor
     schedule: Schedule
-  }) => {
-    await ensureHydrated()
-
+  }): string => {
+    const id = generateId()
     const timestamp = now()
-    const habit: Habit = {
-      id: generateId(),
-      name: name.trim(),
-      notes: notes?.trim() ?? '',
-      color,
-      schedule,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    }
 
-    await repository.addHabitRecord(habit)
-    store.setState((state) => ({
-      habitsById: { ...state.habitsById, [habit.id]: habit },
-      entriesByHabitId: { ...state.entriesByHabitId, [habit.id]: {} },
-    }))
+    store.setRow(
+      'habits',
+      id,
+      habitToRow({
+        id,
+        name: name.trim(),
+        notes: notes?.trim() ?? '',
+        color,
+        schedule,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      }),
+    )
+
+    return id
   }
 
-  const editHabit = async ({
+  // Writes only cells that changed, so concurrent edits of other cells
+  // on another device survive the merge.
+  const editHabit = ({
     id,
     name,
     notes,
@@ -160,107 +81,64 @@ export const createHabitActions = ({
     color?: HabitColor
     schedule?: Schedule
   }) => {
-    await ensureHydrated()
-
-    const existing = store.getState().habitsById[id]
-    if (!existing) throw new EntityNotFoundError('Habit', id)
-
-    const habit: Habit = {
-      ...existing,
-      name: name === undefined ? existing.name : name.trim(),
-      notes: notes === undefined ? existing.notes : notes.trim(),
-      color: color ?? existing.color,
-      schedule: schedule ?? existing.schedule,
-      updatedAt: now(),
+    const existing = getHabit(id)
+    const changes = {
+      ...(name !== undefined && name.trim() !== existing.name && { name: name.trim() }),
+      ...(notes !== undefined && notes.trim() !== existing.notes && { notes: notes.trim() }),
+      ...(color !== undefined && color !== existing.color && { color }),
+      ...(schedule !== undefined &&
+        !isSameSchedule(schedule, existing.schedule) && { schedule: { ...schedule } }),
     }
 
-    await repository.updateHabitRecord(habit)
-    store.setState((state) => ({
-      habitsById: { ...state.habitsById, [id]: habit },
-    }))
+    if (Object.keys(changes).length === 0) return
+
+    store.setPartialRow('habits', id, { ...changes, updatedAt: now().toISOString() })
   }
 
-  const toggleDay = async ({ habitId, day }: { habitId: string; day: Day }) => {
-    await ensureHydrated()
+  const toggleDay = ({ habitId, day }: { habitId: string; day: Day }) => {
+    getHabit(habitId)
 
-    const { habitsById, entriesByHabitId } = store.getState()
-    if (!habitsById[habitId]) throw new EntityNotFoundError('Habit', habitId)
+    const entryId = getEntryRowId(habitId, day.value)
 
-    const dayKey = day.value
-    const existingStoreEntry = entriesByHabitId[habitId]?.[dayKey]
-
-    if (existingStoreEntry) {
-      store.setState((state) => removeEntryFromStore(state, existingStoreEntry))
-
-      return enqueueHabitOperation(habitId, async () => {
-        try {
-          const existingDbEntry = await repository.getEntryRecord({ habitId, day: dayKey })
-          if (!existingDbEntry) return
-
-          await repository.deleteEntryRecord({ habitId, day: dayKey })
-        } catch (error) {
-          store.setState((state) =>
-            state.entriesByHabitId[habitId]?.[dayKey]
-              ? {}
-              : addEntryToStore(state, existingStoreEntry),
-          )
-          throw error
-        }
-      })
+    if (store.hasRow('entries', entryId)) {
+      store.delRow('entries', entryId)
+      return
     }
 
     const timestamp = now()
-    const entry: Entry = {
-      id: generateId(),
-      habitId,
-      status: 'complete',
-      day: dayKey,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    }
+    store.setRow(
+      'entries',
+      entryId,
+      entryToRow({
+        id: entryId,
+        habitId,
+        day: day.value,
+        status: 'complete',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      }),
+    )
+  }
 
-    store.setState((state) => addEntryToStore(state, entry))
+  const deleteHabit = (id: string) => {
+    getHabit(id)
 
-    return enqueueHabitOperation(habitId, async () => {
-      try {
-        const existingDbEntry = await repository.getEntryRecord({ habitId, day: dayKey })
-
-        if (existingDbEntry) {
-          store.setState((state) =>
-            state.entriesByHabitId[habitId]?.[dayKey] === entry
-              ? addEntryToStore(state, existingDbEntry)
-              : {},
-          )
-          return
-        }
-
-        await repository.addEntryRecord(entry)
-      } catch (error) {
-        store.setState((state) =>
-          state.entriesByHabitId[habitId]?.[dayKey] === entry
-            ? removeEntryFromStore(state, entry)
-            : {},
-        )
-        throw error
-      }
+    store.transaction(() => {
+      for (const entryId of indexes.getSliceRowIds(ENTRIES_BY_HABIT_ID, id))
+        store.delRow('entries', entryId)
+      store.delRow('habits', id)
     })
   }
 
-  const deleteHabit = async (id: string) => {
-    await ensureHydrated()
-
-    await enqueueHabitOperation(id, () => repository.deleteHabitRecord(id))
-
-    const { [id]: _, ...habitsById } = store.getState().habitsById
-    const { [id]: __, ...entriesByHabitId } = store.getState().entriesByHabitId
-    store.setState({ habitsById, entriesByHabitId })
-  }
-
-  return { addHabit, deleteHabit, editHabit, hydrateHabitStore, toggleDay }
+  return { addHabit, deleteHabit, editHabit, toggleDay }
 }
 
-export const { addHabit, deleteHabit, editHabit, hydrateHabitStore, toggleDay } =
-  createHabitActions({
-    store: useHabitStore,
-    repository,
-  })
+const isSameSchedule = (first: Schedule, second: Schedule) =>
+  first.frequency === second.frequency &&
+  first.interval === second.interval &&
+  first.intervalUnit === second.intervalUnit
+
+export const { addHabit, deleteHabit, editHabit, toggleDay } = createHabitActions({
+  store,
+  indexes,
+})

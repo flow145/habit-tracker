@@ -1,72 +1,25 @@
-import type { DBSchema as IDBSchema } from 'idb'
-import type { DayString } from '~/shared/lib'
+import type { Row } from 'tinybase/with-schemas'
 
-export type IntervalUnit = 'days' | 'weeks' | 'months'
-export type ExplicitStatus = 'complete'
-export type HabitColor =
-  | 'slate'
-  | 'gold'
-  | 'bronze'
-  | 'brown'
-  | 'yellow'
-  | 'amber'
-  | 'orange'
-  | 'tomato'
-  | 'red'
-  | 'ruby'
-  | 'crimson'
-  | 'pink'
-  | 'plum'
-  | 'purple'
-  | 'violet'
-  | 'iris'
-  | 'indigo'
-  | 'blue'
-  | 'cyan'
-  | 'teal'
-  | 'jade'
-  | 'green'
-  | 'grass'
-  | 'lime'
-  | 'mint'
-  | 'sky'
+import { EXPLICIT_STATUSES, HABIT_COLORS } from './model'
 
-export interface Schedule {
-  frequency: number
-  interval: number
-  intervalUnit: IntervalUnit
-}
-
-export interface Habit {
-  id: string
-  name: string
-  notes: string
-  color: HabitColor
-  schedule: Schedule
-  createdAt: Date
-  updatedAt: Date
-}
-
-export interface Entry {
-  id: string
-  habitId: string
-  status: ExplicitStatus
-  day: DayString
-  createdAt: Date
-  updatedAt: Date
-}
-
-export interface DBSchema extends IDBSchema {
+export const tablesSchema = {
   habits: {
-    key: string
-    value: Habit
-  }
+    name: { type: 'string', required: true },
+    notes: { type: 'string', default: '' },
+    color: { enum: HABIT_COLORS, required: true },
+    schedule: { type: 'object', required: true },
+    createdAt: { type: 'string', required: true },
+    updatedAt: { type: 'string', required: true },
+  },
   entries: {
-    key: string
-    value: Entry
-    indexes: {
-      byDay: DayString
-      byHabitAndDay: [string, DayString]
-    }
-  }
-}
+    habitId: { type: 'string', required: true },
+    day: { type: 'string', required: true },
+    status: { enum: EXPLICIT_STATUSES, required: true },
+    createdAt: { type: 'string', required: true },
+    updatedAt: { type: 'string', required: true },
+  },
+} as const
+
+export type TablesSchema = typeof tablesSchema
+export type HabitRow = Row<TablesSchema, 'habits'>
+export type EntryRow = Row<TablesSchema, 'entries'>

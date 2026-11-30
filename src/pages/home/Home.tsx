@@ -1,7 +1,8 @@
 import { Cloud, Plus, Settings } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { useHabitStore } from '~/entities/habit'
+import { useHabits } from '~/entities/habit'
+import { usePersistenceStatus } from '~/shared/api'
 import { useCurrentDay, usePageTitle } from '~/shared/lib'
 import { Path } from '~/shared/routes'
 import { Button } from '~/shared/ui/Button'
@@ -15,14 +16,12 @@ const DAYS_TO_DISPLAY = 10
 
 export const Home = () => {
   const { t } = useTranslation()
-  const hydrationStatus = useHabitStore((state) => state.hydrationStatus)
-  const habitsById = useHabitStore((state) => state.habitsById)
   const end = useCurrentDay()
   const start = end.subtract({ days: DAYS_TO_DISPLAY - 1 })
   const range = { start, end }
-  const habits = Object.values(habitsById).sort(
-    (first, second) => first.createdAt.getTime() - second.createdAt.getTime(),
-  )
+  const habits = useHabits()
+  const persistenceStatus = usePersistenceStatus()
+  const isLoading = persistenceStatus === 'loading'
 
   usePageTitle(t('Home.title'))
 
@@ -58,7 +57,7 @@ export const Home = () => {
         </>
       }
     >
-      {hydrationStatus === 'ready' && habits.length === 0 && (
+      {!isLoading && habits.length === 0 && (
         <div className={styles.empty}>
           <h2 className='subheading'>{t('Home.empty')}</h2>
           <Button icon={<Plus />} as='Link' to={Path.AddHabit}>
@@ -66,7 +65,7 @@ export const Home = () => {
           </Button>
         </div>
       )}
-      {hydrationStatus === 'ready' && habits.length > 0 && (
+      {!isLoading && habits.length > 0 && (
         <div className={styles.content}>
           <Timeline range={range} />
           <ul className={styles.habitList}>

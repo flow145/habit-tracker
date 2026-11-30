@@ -1,278 +1,249 @@
-import { describe, expect, it, vi } from 'vitest'
-import { createStore } from 'zustand/vanilla'
+import { createIndexes, createMergeableStore } from 'tinybase/with-schemas'
+import { describe, expect, it } from 'vitest'
 
-import type { Entry } from '~/shared/api'
-import { Day } from '~/shared/lib'
+import {
+  createHabitStore,
+  ENTRIES_BY_HABIT_ID,
+  EntityNotFoundError,
+  entryToRow,
+  getEntryRowId,
+  type Habit,
+  type HabitIndexes,
+  type HabitStore,
+  habitToRow,
+  rowToHabit,
+  tablesSchema,
+} from '~/shared/api'
 import { date, day } from '~/shared/tests'
 
 import { createHabitActions } from './actions'
-import type { HabitData, HabitRepository } from './repository'
-import { createHabitState, type HabitState } from './store'
 import { makeEntry, makeHabit } from './testUtils'
 
-const deferred = <T>() => {
-  let resolve!: (value: T | PromiseLike<T>) => void
-  let reject!: (reason?: unknown) => void
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise
-    reject = rejectPromise
-  })
-  return { promise, reject, resolve }
-}
-
-const settle = async () => {
-  await Promise.resolve()
-  await Promise.resolve()
-}
-
-const mockRepository = (data: HabitData = { habits: [], entries: [] }) =>
-  ({
-    loadData: vi.fn(async () => data),
-    addHabitRecord: vi.fn(async () => {}),
-    updateHabitRecord: vi.fn(async () => {}),
-    getEntryRecord: vi.fn(async (): Promise<Entry | null> => null),
-    addEntryRecord: vi.fn(async () => {}),
-    deleteEntryRecord: vi.fn(async () => {}),
-    deleteHabitRecord: vi.fn(async () => {}),
-  }) satisfies HabitRepository
-
-const createTestActions = ({
-  repository = mockRepository(),
-  state = createHabitState(),
-}: {
-  repository?: HabitRepository
-  state?: HabitState
-} = {}) => {
-  const store = createStore<HabitState>()(() => state)
-  return {
-    actions: createHabitActions({
-      store,
-      repository,
-      now: () => date(3),
-      generateId: () => 'generated-id',
-    }),
-    repository,
+const createTestActions = (
+  { store, indexes }: { store: HabitStore; indexes: HabitIndexes } = createHabitStore(),
+) => ({
+  actions: createHabitActions({
     store,
-  }
+    indexes,
+    now: () => date(3),
+    generateId: () => 'generated-id',
+  }),
+  store,
+  indexes,
+})
+
+const seedHabit = (store: HabitStore, habit: Habit = makeHabit()) => {
+  store.setRow('habits', habit.id, habitToRow(habit))
+  return habit
 }
 
-describe('Habit actions', () => {
-  it('hydrates one internally consistent dataset for concurrent callers', async () => {
-    const first = makeHabit({ id: 'first', createdAt: date(2) })
-    const second = makeHabit({ id: 'second', createdAt: date(1) })
-    const entry = makeEntry({ habitId: first.id, day: day(2) })
-    const orphan = makeEntry({ id: 'orphan', habitId: 'missing', day: day(3) })
-    const loading = deferred<HabitData>()
-    const repository = mockRepository()
-    repository.loadData.mockReturnValueOnce(loading.promise)
-    const { actions, store } = createTestActions({ repository })
+const readHabit = (store: HabitStore, id: string) => rowToHabit(id, store.getRow('habits', id))
 
-    const firstHydration = actions.hydrateHabitStore()
-    const secondHydration = actions.hydrateHabitStore()
+describe('addHabit', () => {
+  it('stores a new Habit with trimmed text and creation timestamps', () => {
+    const { actions, store } = createTestActions()
 
-    expect(repository.loadData).toHaveBeenCalledTimes(1)
-    expect(store.getState().hydrationStatus).toBe('loading')
-    loading.resolve({ habits: [first, second], entries: [entry, orphan] })
-    await Promise.all([firstHydration, secondHydration])
-
-    expect(store.getState()).toMatchObject({
-      hydrationStatus: 'ready',
-      habitsById: { first, second },
-      entriesByHabitId: {
-        first: { [entry.day]: entry },
-        second: {},
-      },
+    const id = actions.addHabit({
+      name: '  Read  ',
+      notes: '  Ten pages  ',
+      color: 'indigo',
+      schedule: { frequency: 1, interval: 1, intervalUnit: 'days' },
     })
-    expect(store.getState().entriesByHabitId.missing).toBeUndefined()
+
+    expect(id).toBe('generated-id')
+    expect(readHabit(store, id)).toEqual({
+      id,
+      name: 'Read',
+      notes: 'Ten pages',
+      color: 'indigo',
+      schedule: { frequency: 1, interval: 1, intervalUnit: 'days' },
+      createdAt: date(3),
+      updatedAt: date(3),
+    })
   })
 
-  it('keeps a failed hydration observable and lets a later action retry it', async () => {
-    const failure = new Error('IndexedDB unavailable')
-    const habit = makeHabit()
-    const repository = mockRepository()
-    repository.loadData
-      .mockRejectedValueOnce(failure)
-      .mockResolvedValueOnce({ habits: [habit], entries: [] })
-    const { actions, store } = createTestActions({ repository })
+  it('defaults notes to an empty string', () => {
+    const { actions, store } = createTestActions()
 
-    await expect(actions.hydrateHabitStore()).rejects.toBe(failure)
-    expect(store.getState()).toMatchObject({ hydrationStatus: 'error', hydrationError: failure })
+    const id = actions.addHabit({
+      name: 'Read',
+      color: 'indigo',
+      schedule: { frequency: 1, interval: 1, intervalUnit: 'days' },
+    })
 
-    await actions.editHabit({ id: habit.id, name: 'Exercise' })
-    expect(repository.loadData).toHaveBeenCalledTimes(2)
-    expect(store.getState().habitsById[habit.id]).toMatchObject({ name: 'Exercise' })
+    expect(readHabit(store, id)?.notes).toBe('')
+  })
+})
+
+describe('editHabit', () => {
+  it('updates changed fields with trimmed text and a new updatedAt', () => {
+    const { actions, store } = createTestActions()
+    const habit = seedHabit(store)
+
+    actions.editHabit({
+      id: habit.id,
+      name: '  Write  ',
+      notes: '  One page  ',
+      color: 'teal',
+      schedule: { frequency: 3, interval: 1, intervalUnit: 'weeks' },
+    })
+
+    expect(readHabit(store, habit.id)).toEqual({
+      ...habit,
+      name: 'Write',
+      notes: 'One page',
+      color: 'teal',
+      schedule: { frequency: 3, interval: 1, intervalUnit: 'weeks' },
+      updatedAt: date(3),
+    })
   })
 
-  it('adds a Habit and its empty Entry record only after persistence succeeds', async () => {
-    const saved = deferred<void>()
-    const repository = mockRepository({ habits: [], entries: [] })
-    repository.addHabitRecord.mockReturnValueOnce(saved.promise)
-    const { actions, store } = createTestActions({ repository })
+  it('does not write when nothing changed', () => {
+    const { actions, store } = createTestActions()
+    const habit = seedHabit(store)
+    let transactions = 0
+    store.addDidFinishTransactionListener(() => transactions++)
 
-    const added = actions.addHabit({
-      name: '  Exercise  ',
-      notes: '  Daily  ',
-      color: 'violet',
-      schedule: makeHabit().schedule,
+    actions.editHabit({
+      id: habit.id,
+      name: ` ${habit.name} `,
+      notes: habit.notes,
+      color: habit.color,
+      schedule: { ...habit.schedule },
     })
-    await settle()
 
-    expect(repository.addHabitRecord).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: 'generated-id',
-        name: 'Exercise',
-        notes: 'Daily',
-        color: 'violet',
-      }),
+    expect(readHabit(store, habit.id)?.updatedAt).toEqual(habit.updatedAt)
+    expect(transactions).toBe(0)
+  })
+
+  it('keeps a concurrent edit of another field on another device', () => {
+    // Each device gets a clock so the order of the two edits is explicit.
+    let time = date(2).getTime()
+    const createDevice = (uniqueId: string) => {
+      const store = createMergeableStore(uniqueId, () => time).setTablesSchema(tablesSchema)
+      const indexes = createIndexes(store).setIndexDefinition(
+        ENTRIES_BY_HABIT_ID,
+        'entries',
+        'habitId',
+      )
+      return createTestActions({ store, indexes })
+    }
+    const phone = createDevice('phone')
+    const laptop = createDevice('laptop')
+    const habit = seedHabit(phone.store)
+    laptop.store.merge(phone.store)
+
+    time += 1000
+    phone.actions.editHabit({ id: habit.id, color: 'teal' })
+    // The laptop's form still shows the old color and submits every field.
+    time += 1000
+    laptop.actions.editHabit({
+      id: habit.id,
+      name: 'Write',
+      notes: habit.notes,
+      color: habit.color,
+      schedule: habit.schedule,
+    })
+    phone.store.merge(laptop.store)
+
+    for (const { store } of [phone, laptop])
+      expect(readHabit(store, habit.id)).toMatchObject({ name: 'Write', color: 'teal' })
+  })
+
+  it('throws when the Habit does not exist', () => {
+    const { actions } = createTestActions()
+
+    expect(() => actions.editHabit({ id: 'missing', name: 'Write' })).toThrow(EntityNotFoundError)
+  })
+
+  it('throws when the Habit row is incomplete', () => {
+    const { actions, store } = createTestActions()
+    store.setRow('habits', 'partial', { name: 'Read' } as never)
+
+    expect(() => actions.editHabit({ id: 'partial', name: 'Write' })).toThrow(EntityNotFoundError)
+  })
+})
+
+describe('toggleDay', () => {
+  it('adds a complete Entry keyed by Habit and Day', () => {
+    const { actions, store } = createTestActions()
+    const habit = seedHabit(store)
+
+    actions.toggleDay({ habitId: habit.id, day: day(2) })
+
+    const entryId = getEntryRowId(habit.id, day(2).value)
+    expect(store.getRow('entries', entryId)).toEqual(
+      entryToRow(
+        makeEntry({
+          id: entryId,
+          habitId: habit.id,
+          day: day(2),
+          createdAt: date(3),
+          updatedAt: date(3),
+        }),
+      ),
     )
-    expect(store.getState().habitsById).toEqual({})
-    saved.resolve()
-    await added
-
-    expect(store.getState()).toMatchObject({
-      habitsById: { 'generated-id': expect.objectContaining({ id: 'generated-id' }) },
-      entriesByHabitId: { 'generated-id': {} },
-    })
   })
 
-  it('keeps edits pessimistic and replaces the existing Habit on success', async () => {
-    const first = makeHabit({ id: 'first', notes: 'Original notes', color: 'amber' })
-    const second = makeHabit({ id: 'second' })
-    const saved = deferred<void>()
-    const repository = mockRepository({ habits: [first, second], entries: [] })
-    repository.updateHabitRecord.mockReturnValueOnce(saved.promise)
-    const { actions, store } = createTestActions({ repository })
+  it('removes an existing Entry', () => {
+    const { actions, store } = createTestActions()
+    const habit = seedHabit(store)
 
-    const edited = actions.editHabit({ id: first.id, name: 'Exercise' })
-    await settle()
-    expect(store.getState().habitsById).toEqual({ first, second })
-    expect(repository.updateHabitRecord).toHaveBeenCalledWith(
-      expect.objectContaining({ notes: 'Original notes', color: 'amber' }),
+    actions.toggleDay({ habitId: habit.id, day: day(2) })
+    actions.toggleDay({ habitId: habit.id, day: day(2) })
+
+    expect(store.getRowIds('entries')).toEqual([])
+  })
+
+  it('leaves Entries on other Days untouched', () => {
+    const { actions, store } = createTestActions()
+    const habit = seedHabit(store)
+
+    actions.toggleDay({ habitId: habit.id, day: day(1) })
+    actions.toggleDay({ habitId: habit.id, day: day(2) })
+
+    expect(store.getRowIds('entries')).toEqual([
+      getEntryRowId(habit.id, day(1).value),
+      getEntryRowId(habit.id, day(2).value),
+    ])
+  })
+
+  it('throws when the Habit does not exist', () => {
+    const { actions, store } = createTestActions()
+
+    expect(() => actions.toggleDay({ habitId: 'missing', day: day(2) })).toThrow(
+      EntityNotFoundError,
     )
-    saved.resolve()
-    await edited
+    expect(store.getRowIds('entries')).toEqual([])
+  })
+})
 
-    expect(store.getState().habitsById).toEqual({
-      first: expect.objectContaining({ name: 'Exercise' }),
-      second,
-    })
+describe('deleteHabit', () => {
+  it("deletes the Habit and its Entries in one transaction, keeping other Habits' Entries", () => {
+    const { actions, store } = createTestActions()
+    const habit = seedHabit(store)
+    const other = seedHabit(store, makeHabit({ id: 'habit-2' }))
+    for (const { id: habitId } of [habit, other])
+      for (const entryDay of [day(1), day(2)]) {
+        const id = getEntryRowId(habitId, entryDay.value)
+        store.setRow('entries', id, entryToRow(makeEntry({ id, habitId, day: entryDay })))
+      }
+    let transactions = 0
+    store.addDidFinishTransactionListener(() => transactions++)
+
+    actions.deleteHabit(habit.id)
+
+    expect(transactions).toBe(1)
+    expect(store.getRowIds('habits')).toEqual([other.id])
+    expect(store.getRowIds('entries')).toEqual([
+      getEntryRowId(other.id, day(1).value),
+      getEntryRowId(other.id, day(2).value),
+    ])
   })
 
-  it('optimistically toggles a Day and rolls it back when persistence fails', async () => {
-    const habit = makeHabit()
-    const failed = deferred<void>()
-    const repository = mockRepository({ habits: [habit], entries: [] })
-    repository.addEntryRecord.mockReturnValueOnce(failed.promise)
-    const { actions, store } = createTestActions({ repository })
-    await actions.hydrateHabitStore()
+  it('throws when the Habit does not exist', () => {
+    const { actions } = createTestActions()
 
-    const toggled = actions.toggleDay({ habitId: habit.id, day: day(2) })
-    await settle()
-    expect(store.getState().entriesByHabitId[habit.id]?.[day(2).value]).toMatchObject({
-      habitId: habit.id,
-    })
-
-    failed.reject(new Error('write failed'))
-    await expect(toggled).rejects.toThrow('write failed')
-    expect(store.getState().entriesByHabitId[habit.id]).toEqual({})
-  })
-
-  it('preserves newer toggle intent when an older persistence operation fails', async () => {
-    const habit = makeHabit()
-    const failed = deferred<void>()
-    const repository = mockRepository({ habits: [habit], entries: [] })
-    repository.addEntryRecord.mockReturnValueOnce(failed.promise)
-    const { actions, store } = createTestActions({ repository })
-    await actions.hydrateHabitStore()
-
-    const first = actions.toggleDay({ habitId: habit.id, day: day(2) })
-    await settle()
-    const second = actions.toggleDay({ habitId: habit.id, day: day(2) })
-    await settle()
-    expect(store.getState().entriesByHabitId[habit.id]).toEqual({})
-
-    failed.reject(new Error('add failed'))
-    await expect(first).rejects.toThrow('add failed')
-    await second
-    expect(repository.deleteEntryRecord).not.toHaveBeenCalled()
-    expect(store.getState().entriesByHabitId[habit.id]).toEqual({})
-  })
-
-  it('uses the persisted Entry after a failed removal instead of adding a duplicate', async () => {
-    const habit = makeHabit()
-    const entry = makeEntry({ habitId: habit.id, day: day(2) })
-    const failedDeletion = deferred<void>()
-    const repository = mockRepository({ habits: [habit], entries: [entry] })
-    repository.getEntryRecord.mockResolvedValue(entry)
-    repository.deleteEntryRecord.mockReturnValueOnce(failedDeletion.promise)
-    const { actions, store } = createTestActions({ repository })
-    await actions.hydrateHabitStore()
-
-    const removal = actions.toggleDay({ habitId: habit.id, day: new Day(entry.day) })
-    await settle()
-    const completion = actions.toggleDay({ habitId: habit.id, day: new Day(entry.day) })
-    await settle()
-
-    failedDeletion.reject(new Error('delete failed'))
-    await expect(removal).rejects.toThrow('delete failed')
-    await completion
-
-    expect(repository.getEntryRecord).toHaveBeenCalledTimes(2)
-    expect(repository.addEntryRecord).not.toHaveBeenCalled()
-    expect(store.getState().entriesByHabitId[habit.id]?.[entry.day]).toBeDefined()
-  })
-
-  it('serializes mutations for one Habit while allowing another Habit to persist independently', async () => {
-    const first = makeHabit({ id: 'first' })
-    const second = makeHabit({ id: 'second' })
-    const firstSave = deferred<void>()
-    const secondSave = deferred<void>()
-    const repository = mockRepository({ habits: [first, second], entries: [] })
-    repository.updateHabitRecord
-      .mockReturnValueOnce(firstSave.promise)
-      .mockReturnValueOnce(secondSave.promise)
-    const { actions } = createTestActions({ repository })
-    await actions.hydrateHabitStore()
-
-    const firstEdit = actions.editHabit({ id: first.id, name: 'First edit' })
-    const firstToggle = actions.toggleDay({ habitId: first.id, day: day(2) })
-    const secondEdit = actions.editHabit({ id: second.id, name: 'Second edit' })
-    await settle()
-
-    expect(repository.updateHabitRecord).toHaveBeenCalledTimes(2)
-    expect(repository.addEntryRecord).not.toHaveBeenCalled()
-    secondSave.resolve()
-    await secondEdit
-    firstSave.resolve()
-    await firstEdit
-    await firstToggle
-    expect(repository.addEntryRecord).toHaveBeenCalledTimes(1)
-  })
-
-  it('serializes deletion behind earlier mutations and permits retry after failure', async () => {
-    const habit = makeHabit()
-    const added = deferred<void>()
-    const failed = deferred<void>()
-    const repository = mockRepository({ habits: [habit], entries: [] })
-    repository.addEntryRecord.mockReturnValueOnce(added.promise)
-    repository.deleteHabitRecord.mockReturnValueOnce(failed.promise)
-    const { actions, store } = createTestActions({ repository })
-    await actions.hydrateHabitStore()
-
-    const toggle = actions.toggleDay({ habitId: habit.id, day: day(2) })
-    await settle()
-    const deletion = actions.deleteHabit(habit.id)
-    await settle()
-    expect(repository.deleteHabitRecord).not.toHaveBeenCalled()
-    added.resolve()
-    await toggle
-    await settle()
-    expect(repository.deleteHabitRecord).toHaveBeenCalledWith(habit.id)
-    failed.reject(new Error('delete failed'))
-    await expect(deletion).rejects.toThrow('delete failed')
-
-    await actions.deleteHabit(habit.id)
-    expect(store.getState().habitsById[habit.id]).toBeUndefined()
-    expect(store.getState().entriesByHabitId[habit.id]).toBeUndefined()
+    expect(() => actions.deleteHabit('missing')).toThrow(EntityNotFoundError)
   })
 })
