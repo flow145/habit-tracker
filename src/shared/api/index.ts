@@ -37,3 +37,4 @@ export {
   useSliceRowIds,
   useTable,
 } from './store'
+export { type SyncOptions, type SyncStatus, startSync, stopSync, useSyncStatus } from './sync'

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { signOut } from '~/entities/auth'
+import { useSyncStatus } from '~/shared/api'
 import { Path } from '~/shared/routes'
 import { Button } from '~/shared/ui/Button'
 import { Dialog } from '~/shared/ui/Dialog'
@@ -24,6 +25,7 @@ export const SyncStatus = ({ email }: SyncStatusProps) => {
   const { t } = useTranslation()
   const [isSignOutDialogOpen, setIsSignOutDialogOpen] = useState(false)
   const [isSignOutPending, setIsSignOutPending] = useState(false)
+  const syncStatus = useSyncStatus()
 
   const handleSignOutDialogOpenChange = (open: boolean) => {
     if (!isSignOutPending) setIsSignOutDialogOpen(open)
@@ -58,9 +60,14 @@ export const SyncStatus = ({ email }: SyncStatusProps) => {
   return (
     <Layout title={t('Sync.title')} startSlot={backButton}>
       <div className={styles.content}>
-        <h2 className={clsx('subheading', styles.description)}>
-          {t('Sync.signedInAs', { email })}
-        </h2>
+        <div className={styles.account}>
+          <h2 className={clsx('subheading', styles.description)}>
+            {t('Sync.signedInAs', { email })}
+          </h2>
+          <p className={clsx('body', styles.status)} role='status'>
+            {t(`Sync.status.${syncStatus}`)}
+          </p>
+        </div>
         <div className={styles.actions}>
           <Dialog.Trigger handle={signOutDialog}>
             <Button type='button' variant='muted'>

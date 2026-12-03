@@ -20,10 +20,12 @@ interface AuthStore {
    * without waiting for the server. Without one, the app shows the sign-in form.
    */
   user: RememberedUser | null
+  /** User the server confirmed since the app launched; not persisted. Sync runs only for this User. */
+  confirmedUserId: string | null
 }
 
 const useAuthStore = create<AuthStore>()(
-  persist((): AuthStore => ({ user: null }), {
+  persist((): AuthStore => ({ user: null, confirmedUserId: null }), {
     name: 'auth',
     version: 1,
     storage: createJSONStorage(() => localStorage),
@@ -31,9 +33,10 @@ const useAuthStore = create<AuthStore>()(
   }),
 )
 
-const confirmSignedIn = ({ id, email }: User) => useAuthStore.setState({ user: { id, email } })
+const confirmSignedIn = ({ id, email }: User) =>
+  useAuthStore.setState({ user: { id, email }, confirmedUserId: id })
 
-const confirmSignedOut = () => useAuthStore.setState({ user: null })
+const confirmSignedOut = () => useAuthStore.setState({ user: null, confirmedUserId: null })
 
 /**
  * Applies one better-auth session update. Only a settled answer from the server changes
@@ -63,6 +66,12 @@ const selectAuthState = ({ user }: AuthStore) =>
   user ? ({ status: 'signedIn', email: user.email } as const) : ({ status: 'signedOut' } as const)
 
 export const useAuthState = (): AuthState => useAuthStore(useShallow(selectAuthState))
+
+export const useConfirmedUserId = () => useAuthStore(({ confirmedUserId }) => confirmedUserId)
+
+export const recheckSession = () => {
+  sessionAtom.get().refetch()
+}
 
 export const signIn = async (email: string, otp: string) => {
   const result = await authClient.signIn.emailOtp({ email, otp })
