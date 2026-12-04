@@ -133,11 +133,12 @@
     "resendCode": "Resend code",
     "signedInAs": "You are signed in as {{email}}",
     "status": {
-      "connecting": "Connecting…",
-      "on": "Sync is on",
-      "offline": "Offline. Changes will sync when you’re back online",
-      "paused": "Sync is paused because your data couldn’t be loaded. Reload the app to try again"
+      "connecting": "Connecting",
+      "connected": "Connected",
+      "offline": "Offline",
+      "error": "Error"
     },
+    "lastSync": "Last sync {{time}}",
     "signOut": "Sign out",
     "deleteAccount": "Delete account",
     "cancel": "Cancel",

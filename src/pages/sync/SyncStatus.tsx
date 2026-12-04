@@ -4,8 +4,9 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { signOut } from '~/entities/auth'
-import { useSyncStatus } from '~/shared/api'
+import { type SyncStatus as Status, useLastSyncTime, useSyncStatus } from '~/shared/api'
 import { Path } from '~/shared/routes'
+import { Badge, type BadgeVariant } from '~/shared/ui/Badge'
 import { Button } from '~/shared/ui/Button'
 import { Dialog } from '~/shared/ui/Dialog'
 import { Layout } from '~/shared/ui/Layout'
@@ -13,6 +14,13 @@ import { showSnackbar } from '~/shared/ui/Snackbar'
 
 import { DeleteAccountDialog } from './DeleteAccountDialog'
 import styles from './Sync.module.css'
+
+const badgeVariants: Record<Status, BadgeVariant> = {
+  connecting: 'info',
+  connected: 'success',
+  offline: 'warning',
+  error: 'danger',
+}
 
 const signOutDialog = Dialog.createHandle()
 const deleteAccountDialog = Dialog.createHandle()
@@ -22,10 +30,11 @@ export interface SyncStatusProps {
 }
 
 export const SyncStatus = ({ email }: SyncStatusProps) => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [isSignOutDialogOpen, setIsSignOutDialogOpen] = useState(false)
   const [isSignOutPending, setIsSignOutPending] = useState(false)
   const syncStatus = useSyncStatus()
+  const lastSyncTime = useLastSyncTime()
 
   const handleSignOutDialogOpenChange = (open: boolean) => {
     if (!isSignOutPending) setIsSignOutDialogOpen(open)
@@ -64,9 +73,18 @@ export const SyncStatus = ({ email }: SyncStatusProps) => {
           <h2 className={clsx('subheading', styles.description)}>
             {t('Sync.signedInAs', { email })}
           </h2>
-          <p className={clsx('body', styles.status)} role='status'>
-            {t(`Sync.status.${syncStatus}`)}
-          </p>
+          <div className={styles.status}>
+            <Badge variant={badgeVariants[syncStatus]} role='status'>
+              {t(`Sync.status.${syncStatus}`)}
+            </Badge>
+            {lastSyncTime !== null && (
+              <p className={clsx('hint', styles.lastSync)}>
+                {t('Sync.lastSync', {
+                  time: new Date(lastSyncTime).toLocaleString(i18n.language),
+                })}
+              </p>
+            )}
+          </div>
         </div>
         <div className={styles.actions}>
           <Dialog.Trigger handle={signOutDialog}>

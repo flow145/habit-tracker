@@ -12,6 +12,45 @@
   --neutral-11: var(--slate-11);
   --neutral-12: var(--slate-12);
 
+  --info-1: var(--indigo-1);
+  --info-2: var(--indigo-2);
+  --info-3: var(--indigo-3);
+  --info-4: var(--indigo-4);
+  --info-5: var(--indigo-5);
+  --info-6: var(--indigo-6);
+  --info-7: var(--indigo-7);
+  --info-8: var(--indigo-8);
+  --info-9: var(--indigo-9);
+  --info-10: var(--indigo-10);
+  --info-11: var(--indigo-11);
+  --info-12: var(--indigo-12);
+
+  --success-1: var(--green-1);
+  --success-2: var(--green-2);
+  --success-3: var(--green-3);
+  --success-4: var(--green-4);
+  --success-5: var(--green-5);
+  --success-6: var(--green-6);
+  --success-7: var(--green-7);
+  --success-8: var(--green-8);
+  --success-9: var(--green-9);
+  --success-10: var(--green-10);
+  --success-11: var(--green-11);
+  --success-12: var(--green-12);
+
+  --warning-1: var(--yellow-1);
+  --warning-2: var(--yellow-2);
+  --warning-3: var(--yellow-3);
+  --warning-4: var(--yellow-4);
+  --warning-5: var(--yellow-5);
+  --warning-6: var(--yellow-6);
+  --warning-7: var(--yellow-7);
+  --warning-8: var(--yellow-8);
+  --warning-9: var(--yellow-9);
+  --warning-10: var(--yellow-10);
+  --warning-11: var(--yellow-11);
+  --warning-12: var(--yellow-12);
+
   --danger-1: var(--red-1);
   --danger-2: var(--red-2);
   --danger-3: var(--red-3);
