@@ -4,8 +4,24 @@
   padding-block: 16px;
 }
 
+.account {
+  display: grid;
+  gap: 6px;
+}
+
 .description {
   text-wrap: initial;
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: baseline;
+}
+
+.lastSync {
+  color: var(--neutral-11);
 }
 
 .reveal {
@@ -35,6 +51,10 @@
 }
 
 @media (width >= 450px) {
+  .account {
+    gap: 8px;
+  }
+
   .form {
     gap: 32px;
   }

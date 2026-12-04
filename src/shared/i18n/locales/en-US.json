@@ -7,7 +7,7 @@
     "delete": "Delete"
   },
   "notifications": {
-    "loadFailed": "Couldn’t load your data. Changes won’t be saved on this device.",
+    "loadFailed": "Couldn’t load your data. Changes won’t be saved or synced. Reload the app to try again.",
     "changeFailed": "Couldn’t save your changes. Please try again.",
     "habitNotFound": "This habit no longer exists. It may have been deleted on another device or tab.",
     "saveFailed": "Couldn’t save your changes on this device.",
@@ -132,6 +132,13 @@
     "signIn": "Sign in",
     "resendCode": "Resend code",
     "signedInAs": "You are signed in as {{email}}",
+    "status": {
+      "connecting": "Connecting",
+      "connected": "Connected",
+      "offline": "Offline",
+      "error": "Error"
+    },
+    "lastSync": "Last sync {{time}}",
     "signOut": "Sign out",
     "deleteAccount": "Delete account",
     "cancel": "Cancel",
