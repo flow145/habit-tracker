@@ -1,4 +1,5 @@
 export { Day, type DayString } from './Day'
 export { isErrorNamed, toError } from './errors'
+export { useCountdown } from './useCountdown'
 export { useCurrentDay } from './useCurrentDay'
 export { usePageTitle } from './usePageTitle'

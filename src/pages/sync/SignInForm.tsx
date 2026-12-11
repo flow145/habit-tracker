@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 
-import { signIn as signInWithOtp } from '~/entities/auth'
-import { authClient, authErrors, OTP_LENGTH } from '~/shared/auth'
+import { requestOtp as requestOtpEmail, signIn as signInWithOtp } from '~/entities/auth'
+import { authErrors, OTP_LENGTH } from '~/shared/auth'
+import { useCountdown } from '~/shared/lib'
 import { Path } from '~/shared/routes'
 import { Button } from '~/shared/ui/Button'
 import { Layout } from '~/shared/ui/Layout'
@@ -29,6 +30,8 @@ export const SignInForm = () => {
   const [errors, setErrors] = useState<SignInErrors>({})
   const [isSignInPending, setIsSignInPending] = useState(false)
   const [isRequestOtpPending, setIsRequestOtpPending] = useState(false)
+  const [resendAvailableAt, setResendAvailableAt] = useState<Date | null>(null)
+  const resendSeconds = useCountdown(resendAvailableAt)
   const emailFieldRef = useRef<HTMLInputElement>(null)
   const otpInputRef = useRef<HTMLInputElement>(null)
 
@@ -55,18 +58,16 @@ export const SignInForm = () => {
     setIsRequestOtpPending(true)
 
     try {
-      const { error } = await authClient.emailOtp.sendVerificationOtp({
-        email: trimmedEmail,
-        type: 'sign-in',
-      })
+      const result = await requestOtpEmail(trimmedEmail, 'sign-in')
 
-      if (error) {
-        if (error.code === authErrors.INVALID_EMAIL)
+      if (result.status === 'error') {
+        if (result.code === authErrors.INVALID_EMAIL)
           setErrors({ email: t('Sync.errors.emailInvalid') })
         else showSnackbar(t('notifications.requestFailed'))
         return
       }
 
+      setResendAvailableAt(result.resendAvailableAt)
       setErrors({})
       setStep('otp')
       otpInputRef.current?.focus()
@@ -187,10 +188,12 @@ export const SignInForm = () => {
                 type='button'
                 variant='ghost'
                 loading={isRequestOtpPending}
-                disabled={isRequestOtpPending || isSignInPending}
+                disabled={isRequestOtpPending || isSignInPending || resendSeconds > 0}
                 onClick={requestOtp}
               >
-                {t('Sync.resendCode')}
+                {resendSeconds > 0
+                  ? t('Sync.resendCodeCountdown', { seconds: resendSeconds })
+                  : t('Sync.resendCode')}
               </Button>
             </>
           )}
