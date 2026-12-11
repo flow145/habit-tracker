@@ -131,6 +131,7 @@
     "otpLabel": "One-time code from your email",
     "signIn": "Sign in",
     "resendCode": "Resend code",
+    "resendCodeCountdown": "Resend code ({{seconds}}s)",
     "signedInAs": "You are signed in as {{email}}",
     "status": {
       "connecting": "Connecting",
@@ -149,7 +150,8 @@
     "deleteAccountDialog": {
       "title": "Delete your account?",
       "description": "Your account and synchronized data will be permanently deleted. Your local habits will remain on this device",
-      "resend": "Resend"
+      "resend": "Resend",
+      "resendCountdown": "Resend ({{seconds}}s)"
     },
     "errors": {
       "emailRequired": "Email is required",

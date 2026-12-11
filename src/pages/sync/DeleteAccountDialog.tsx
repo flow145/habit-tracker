@@ -2,8 +2,9 @@ import { Form } from '@base-ui/react/form'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { deleteUser, requestDeletionOtp, verifyDeletionOtp } from '~/entities/auth'
+import { deleteUser, requestOtp as requestOtpEmail, verifyDeletionOtp } from '~/entities/auth'
 import { authErrors, OTP_LENGTH } from '~/shared/auth'
+import { useCountdown } from '~/shared/lib'
 import { Button } from '~/shared/ui/Button'
 import { Dialog } from '~/shared/ui/Dialog'
 import { OTPField } from '~/shared/ui/OTPField'
@@ -27,6 +28,8 @@ export const DeleteAccountDialog = ({ email, handle }: DeleteAccountDialogProps)
   const [errors, setErrors] = useState<DeleteErrors>({})
   const [isDeletePending, setIsDeletePending] = useState(false)
   const [isResendPending, setIsResendPending] = useState(false)
+  const [resendAvailableAt, setResendAvailableAt] = useState<Date | null>(null)
+  const resendSeconds = useCountdown(resendAvailableAt)
   const otpInputRef = useRef<HTMLInputElement>(null)
 
   const isPending = isDeletePending || isResendPending
@@ -53,8 +56,11 @@ export const DeleteAccountDialog = ({ email, handle }: DeleteAccountDialogProps)
 
   const requestOtp = async () => {
     try {
-      const { error } = await requestDeletionOtp(email)
-      if (!error) return true
+      const result = await requestOtpEmail(email, 'email-verification')
+      if (result.status !== 'error') {
+        setResendAvailableAt(result.resendAvailableAt)
+        return true
+      }
     } catch {}
 
     showSnackbar(t('notifications.requestFailed'))
@@ -162,10 +168,12 @@ export const DeleteAccountDialog = ({ email, handle }: DeleteAccountDialogProps)
               type='button'
               variant='ghost'
               loading={isResendPending}
-              disabled={isPending}
+              disabled={isPending || resendSeconds > 0}
               onClick={handleResend}
             >
-              {t('Sync.deleteAccountDialog.resend')}
+              {resendSeconds > 0
+                ? t('Sync.deleteAccountDialog.resendCountdown', { seconds: resendSeconds })
+                : t('Sync.deleteAccountDialog.resend')}
             </Button>
           )}
           <div className={styles.actionGroup}>
