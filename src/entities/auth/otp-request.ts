@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 import { authClient } from '~/shared/auth'
 
 const OTP_RESEND_COOLDOWN = 'OTP_RESEND_COOLDOWN'
@@ -9,14 +11,14 @@ export type OtpRequestResult =
   | { status: 'sent' | 'cooldown'; resendAvailableAt: Date }
   | { status: 'error'; code: string | undefined }
 
-const readResendAvailableAt = (value: unknown) => {
-  if (typeof value !== 'object' || value === null || !('resendAvailableAt' in value)) return null
-  // better-fetch revives ISO date strings in JSON responses into `Date`s.
-  const field = value.resendAvailableAt
-  if (!(field instanceof Date) && typeof field !== 'string') return null
+// better-fetch revives ISO date strings in JSON responses into `Date`s, so accept both.
+const resendAvailableAtSchema = z.object({
+  resendAvailableAt: z.union([z.date(), z.iso.datetime({ offset: true }).pipe(z.coerce.date())]),
+})
 
-  const date = new Date(field)
-  return Number.isNaN(date.getTime()) ? null : date
+const readResendAvailableAt = (value: unknown) => {
+  const result = resendAvailableAtSchema.safeParse(value)
+  return result.success ? result.data.resendAvailableAt : null
 }
 
 export const requestOtp = async (email: string, type: OtpType): Promise<OtpRequestResult> => {

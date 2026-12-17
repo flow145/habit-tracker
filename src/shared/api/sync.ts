@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import ReconnectingWebSocket from 'reconnecting-websocket'
 import { createWsSynchronizer } from 'tinybase/synchronizers/synchronizer-ws-client/with-schemas'
+import { z } from 'zod'
 
 import { usePersistenceStatus } from './persistence'
 import { store } from './store'
@@ -13,10 +14,9 @@ export interface SyncOptions {
   onRejected: () => void
 }
 
-interface LastSync {
-  userId: string
-  time: number
-}
+const lastSyncSchema = z.object({ userId: z.string(), time: z.number() })
+
+type LastSync = z.infer<typeof lastSyncSchema>
 
 const POLICY_VIOLATION = 1008
 const LAST_SYNC_KEY = 'lastSync'
@@ -31,17 +31,10 @@ const lastSyncListeners = new Set<() => void>()
 
 function readLastSync(): LastSync | null {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(LAST_SYNC_KEY) ?? 'null')
-    if (
-      typeof value === 'object' &&
-      value !== null &&
-      'userId' in value &&
-      'time' in value &&
-      typeof value.userId === 'string' &&
-      typeof value.time === 'number'
-    ) {
-      return { userId: value.userId, time: value.time }
-    }
+    const result = lastSyncSchema.safeParse(
+      JSON.parse(localStorage.getItem(LAST_SYNC_KEY) ?? 'null'),
+    )
+    if (result.success) return result.data
   } catch (error) {
     console.error(error)
   }
