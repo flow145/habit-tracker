@@ -2,10 +2,9 @@ import { clsx } from 'clsx'
 import { isMonday } from 'date-fns'
 import { useState } from 'react'
 
-import { Day } from '~/shared/lib'
+import { Day, type DayRange } from '~/shared/lib'
 
 import styles from './Timeline.module.css'
-import type { DayRange } from './types'
 
 const SHOW_INTERVAL = 3
 

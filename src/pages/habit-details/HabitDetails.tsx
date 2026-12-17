@@ -6,7 +6,7 @@ import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRoute } from 'wouter'
 
-import { useHabit, useHabitData } from '~/entities/habit'
+import { useHabit, useHabitStrength } from '~/entities/habit'
 import { usePersistenceStatus } from '~/shared/api'
 import { usePageTitle } from '~/shared/lib'
 import { Path } from '~/shared/routes'
@@ -25,11 +25,10 @@ export const HabitDetails = () => {
   const [, params] = useRoute('/:id')
   const habitId = params?.id ?? ''
   const habit = useHabit(habitId)
-  const { strengths } = useHabitData(habitId)
+  const strength = useHabitStrength(habitId)
   const persistenceStatus = usePersistenceStatus()
 
   const isLoading = persistenceStatus === 'loading'
-  const strength = Math.round((strengths.at(-1) ?? 0) * 100)
 
   usePageTitle(t('HabitDetails.title'))
 

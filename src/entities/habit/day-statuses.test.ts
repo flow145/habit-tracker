@@ -3,16 +3,11 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ExplicitStatus, Schedule } from '~/shared/api'
 import { Day } from '~/shared/lib'
 import { day } from '~/shared/tests'
-import {
-  buildComputedEntries,
-  getNextStatus,
-  getWindowEnd,
-  getWindowStart,
-} from './computed-entries'
+import { computeDayStatuses, getNextStatus, getWindowEnd, getWindowStart } from './day-statuses'
 
 type TestEntries = Record<Day['value'], ExplicitStatus>
 
-interface BuildComputedEntriesTestCase {
+interface ComputeDayStatusesTestCase {
   start: Day
   end: Day
   schedule: Schedule
@@ -89,10 +84,10 @@ describe('getWindowStart', () => {
   )
 })
 
-describe('buildComputedEntries', () => {
+describe('computeDayStatuses', () => {
   it('returns an empty list when end is before start', () => {
     expect(
-      buildComputedEntries({
+      computeDayStatuses({
         start: day(3),
         end: day(2),
         entries: {},
@@ -101,7 +96,7 @@ describe('buildComputedEntries', () => {
     ).toEqual([])
   })
 
-  it.each<BuildComputedEntriesTestCase>([
+  it.each<ComputeDayStatusesTestCase>([
     {
       start: day(1),
       end: day(1),
@@ -130,20 +125,20 @@ describe('buildComputedEntries', () => {
   ])(
     'returns expected statuses for a schedule of every day (%$)',
     ({ start, end, schedule, entries, expected }) => {
-      const computedEntries = buildComputedEntries({
+      const dayStatuses = computeDayStatuses({
         start,
         end,
         entries: entriesByDay(entries),
         schedule,
       })
 
-      expect(computedEntries.map(({ status }) => status)).toEqual(expected.statuses)
-      expect(computedEntries[0]?.day).toEqual(expected.firstDay)
-      expect(computedEntries.at(-1)?.day).toEqual(expected.lastDay)
+      expect(dayStatuses.map(({ status }) => status)).toEqual(expected.statuses)
+      expect(dayStatuses[0]?.day).toEqual(expected.firstDay)
+      expect(dayStatuses.at(-1)?.day).toEqual(expected.lastDay)
     },
   )
 
-  it.each<BuildComputedEntriesTestCase>([
+  it.each<ComputeDayStatusesTestCase>([
     {
       start: day(1),
       end: day(2),
@@ -297,20 +292,20 @@ describe('buildComputedEntries', () => {
   ])(
     'returns expected statuses for 2 times in 3 days (%$)',
     ({ start, end, schedule, entries, expected }) => {
-      const computedEntries = buildComputedEntries({
+      const dayStatuses = computeDayStatuses({
         start,
         end,
         entries: entriesByDay(entries),
         schedule,
       })
 
-      expect(computedEntries.map(({ status }) => status)).toEqual(expected.statuses)
-      expect(computedEntries[0]?.day).toEqual(expected.firstDay)
-      expect(computedEntries.at(-1)?.day).toEqual(expected.lastDay)
+      expect(dayStatuses.map(({ status }) => status)).toEqual(expected.statuses)
+      expect(dayStatuses[0]?.day).toEqual(expected.firstDay)
+      expect(dayStatuses.at(-1)?.day).toEqual(expected.lastDay)
     },
   )
 
-  it.each<BuildComputedEntriesTestCase>([
+  it.each<ComputeDayStatusesTestCase>([
     {
       start: day(1),
       end: day(4),
@@ -495,20 +490,20 @@ describe('buildComputedEntries', () => {
   ])(
     'returns expected statuses for 3 times in a week (%$)',
     ({ start, end, schedule, entries, expected }) => {
-      const computedEntries = buildComputedEntries({
+      const dayStatuses = computeDayStatuses({
         start,
         end,
         entries: entriesByDay(entries),
         schedule,
       })
 
-      expect(computedEntries.map(({ status }) => status)).toEqual(expected.statuses)
-      expect(computedEntries[0]?.day).toEqual(expected.firstDay)
-      expect(computedEntries.at(-1)?.day).toEqual(expected.lastDay)
+      expect(dayStatuses.map(({ status }) => status)).toEqual(expected.statuses)
+      expect(dayStatuses[0]?.day).toEqual(expected.firstDay)
+      expect(dayStatuses.at(-1)?.day).toEqual(expected.lastDay)
     },
   )
 
-  it.each<BuildComputedEntriesTestCase>([
+  it.each<ComputeDayStatusesTestCase>([
     {
       start: day(28),
       end: day(1, 3),
@@ -589,55 +584,55 @@ describe('buildComputedEntries', () => {
   ])(
     'returns expected statuses for once in a month (%$)',
     ({ start, end, schedule, entries, expected }) => {
-      const computedEntries = buildComputedEntries({
+      const dayStatuses = computeDayStatuses({
         start,
         end,
         entries: entriesByDay(entries),
         schedule,
       })
 
-      expect(computedEntries.map(({ status }) => status)).toEqual(expected.statuses)
-      expect(computedEntries[0]?.day).toEqual(expected.firstDay)
-      expect(computedEntries.at(-1)?.day).toEqual(expected.lastDay)
+      expect(dayStatuses.map(({ status }) => status)).toEqual(expected.statuses)
+      expect(dayStatuses[0]?.day).toEqual(expected.firstDay)
+      expect(dayStatuses.at(-1)?.day).toEqual(expected.lastDay)
     },
   )
 
   it('derives not-required from entries before the range within the schedule margin', () => {
-    const computedEntries = buildComputedEntries({
+    const dayStatuses = computeDayStatuses({
       start: day(2),
       end: day(4),
       entries: entriesByDay({ [day(1).value]: 'complete' }),
       schedule: every3Days,
     })
 
-    expect(computedEntries.map(({ status }) => status)).toEqual([
+    expect(dayStatuses.map(({ status }) => status)).toEqual([
       'not-required',
       'not-required',
       'incomplete',
     ])
-    expect(computedEntries[0]?.day).toEqual(day(2))
+    expect(dayStatuses[0]?.day).toEqual(day(2))
   })
 
   it('ignores entries older than the schedule margin', () => {
-    const computedEntries = buildComputedEntries({
+    const dayStatuses = computeDayStatuses({
       start: day(4),
       end: day(6),
       entries: entriesByDay({ [day(1).value]: 'complete' }),
       schedule: every3Days,
     })
 
-    expect(computedEntries.map(({ status }) => status)).toEqual(Array(3).fill('incomplete'))
+    expect(dayStatuses.map(({ status }) => status)).toEqual(Array(3).fill('incomplete'))
   })
 
   it('ignores entries after the range', () => {
-    const computedEntries = buildComputedEntries({
+    const dayStatuses = computeDayStatuses({
       start: day(1),
       end: day(3),
       entries: entriesByDay({ [day(4).value]: 'complete' }),
       schedule: every3Days,
     })
 
-    expect(computedEntries.map(({ status }) => status)).toEqual(Array(3).fill('incomplete'))
+    expect(dayStatuses.map(({ status }) => status)).toEqual(Array(3).fill('incomplete'))
   })
 
   it('keeps schedule results on the same dates after a time-zone change', () => {
@@ -650,9 +645,9 @@ describe('buildComputedEntries', () => {
 
     try {
       vi.stubEnv('TZ', 'America/New_York')
-      const before = buildComputedEntries({ start, end, entries, schedule: twoIn3Days })
+      const before = computeDayStatuses({ start, end, entries, schedule: twoIn3Days })
       vi.stubEnv('TZ', 'Asia/Tashkent')
-      const after = buildComputedEntries({ start, end, entries, schedule: twoIn3Days })
+      const after = computeDayStatuses({ start, end, entries, schedule: twoIn3Days })
 
       expect(after.map(({ day, status }) => [day.value, status])).toEqual(
         before.map(({ day, status }) => [day.value, status]),

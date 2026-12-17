@@ -11,6 +11,12 @@ import {
 
 export type DayString = `${number}-${number}-${number}`
 
+/** Inclusive at both ends. */
+export interface DayRange {
+  start: Day
+  end: Day
+}
+
 /** This adapter gives Date a fixed calendar zone, including for dates skipped by a local zone */
 class CalendarDate extends Date {
   override getDate() {

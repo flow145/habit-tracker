@@ -1,9 +1,9 @@
 import { clsx } from 'clsx'
-import { type CSSProperties, useMemo } from 'react'
+import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { buildComputedEntries, getNextStatus, useHabit, useHabitEntries } from '~/entities/habit'
-import { Day, useCurrentDay } from '~/shared/lib'
+import { getNextStatus, useDayStatuses, useHabit } from '~/entities/habit'
+import { Day } from '~/shared/lib'
 
 import styles from './YearGrid.module.css'
 
@@ -15,8 +15,10 @@ const DAY_GAP = { view: 2, edit: 4 }
 const getYearStart = (year: number) =>
   Day.fromParts({ year, month: 0, day: 1 }).startOfWeek(FIRST_DAY_OF_WEEK)
 
+const getLastDayOfYear = (year: number) => getYearStart(year + 1).subtract({ days: 1 })
+
 const getYearEnd = (year: number, today: Day) =>
-  year === today.year ? today : getYearStart(year + 1).subtract({ days: 1 })
+  year === today.year ? today : getLastDayOfYear(year)
 
 type Mode = 'view' | 'edit'
 
@@ -38,17 +40,10 @@ interface YearGridProps {
 export const YearGrid = ({ habitId, year, mode, onToggleDay, style }: YearGridProps) => {
   const { t } = useTranslation()
   const habit = useHabit(habitId)
-  const entries = useHabitEntries(habitId)
-  const today = useCurrentDay()
   const start = getYearStart(year)
-  const end = getYearEnd(year, today)
+  const dayStatuses = useDayStatuses(habitId, { start, end: getLastDayOfYear(year) })
   const color = habit?.color ?? 'neutral'
   const labelTypography = mode === 'view' ? 'hint' : 'label'
-
-  const computedEntries = useMemo(
-    () => (habit ? buildComputedEntries({ start, end, entries, schedule: habit.schedule }) : []),
-    [start.value, end.value, entries, habit],
-  )
 
   return (
     <div
@@ -62,7 +57,7 @@ export const YearGrid = ({ habitId, year, mode, onToggleDay, style }: YearGridPr
     >
       <h4 className={clsx(styles.yearLabel, labelTypography)}>{year}</h4>
       <ol className={styles.dayGrid}>
-        {computedEntries.map(({ day, status }) => {
+        {dayStatuses.map(({ day, status }) => {
           const statusLabel = t(`HabitItem.dayStatus.${status}`)
 
           return (
@@ -103,7 +98,7 @@ export const YearGrid = ({ habitId, year, mode, onToggleDay, style }: YearGridPr
         })}
       </ol>
       <div className={clsx(styles.monthLabels, labelTypography)} aria-hidden>
-        {computedEntries
+        {dayStatuses
           .filter(({ day }) => day.dayOfMonth === 1)
           .map(({ day }) => {
             const weekColumnIndex = Math.floor(day.differenceInDays(start) / DAYS_IN_WEEK)

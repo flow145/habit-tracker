@@ -3,14 +3,13 @@ import { Day } from '~/shared/lib'
 
 type DerivedStatus = 'incomplete' | 'not-required'
 
-export type ComputedStatus = ExplicitStatus | DerivedStatus
+export type Status = ExplicitStatus | DerivedStatus
 
-export const getNextStatus = (status: ComputedStatus) =>
-  status === 'complete' ? 'incomplete' : 'complete'
+export const getNextStatus = (status: Status) => (status === 'complete' ? 'incomplete' : 'complete')
 
-export interface ComputedEntry {
+export interface DayStatus {
   day: Day
-  status: ComputedStatus
+  status: Status
 }
 
 export const getWindowEnd = (day: Day, { interval, intervalUnit }: Schedule) =>
@@ -19,7 +18,7 @@ export const getWindowEnd = (day: Day, { interval, intervalUnit }: Schedule) =>
 export const getWindowStart = (day: Day, { interval, intervalUnit }: Schedule) =>
   day.add({ days: 1 }).subtract({ [intervalUnit]: interval })
 
-export const buildComputedEntries = ({
+export const computeDayStatuses = ({
   start,
   end,
   entries,
@@ -29,7 +28,7 @@ export const buildComputedEntries = ({
   end: Day
   entries: Record<string, Pick<Entry, 'day' | 'status'>>
   schedule: Schedule
-}): ComputedEntry[] => {
+}): DayStatus[] => {
   const dayCount = end.differenceInDays(start) + 1
   if (dayCount < 1) return []
 
@@ -41,9 +40,10 @@ export const buildComputedEntries = ({
   let windowStartIndex = 0
   let windowEndIndex = -1
 
-  const computedEntries: ComputedEntry[] = Day.eachDayOfInterval(effectiveStart, end).map(
-    (day) => ({ day, status: 'incomplete' }),
-  )
+  const dayStatuses: DayStatus[] = Day.eachDayOfInterval(effectiveStart, end).map((day) => ({
+    day,
+    status: 'incomplete',
+  }))
 
   // Accumulating phase: count completed days for the first sliding window
   for (let day = windowStart; day <= windowEnd && day <= end; day = day.add({ days: 1 })) {
@@ -57,8 +57,8 @@ export const buildComputedEntries = ({
 
     if (windowStartExplicitStatus === 'complete' && completedCount >= schedule.frequency)
       for (let i = windowStartIndex; i <= windowEndIndex; i += 1) {
-        const computedEntry = computedEntries[i]
-        if (computedEntry) computedEntry.status = 'not-required'
+        const dayStatus = dayStatuses[i]
+        if (dayStatus) dayStatus.status = 'not-required'
       }
 
     if (windowStartExplicitStatus === 'complete') completedCount -= 1
@@ -76,10 +76,10 @@ export const buildComputedEntries = ({
   }
 
   // Explicit completions override derived statuses
-  computedEntries.forEach((computedEntry) => {
-    const explicitStatus = entries[computedEntry.day.value]?.status
-    if (explicitStatus) computedEntry.status = explicitStatus
+  dayStatuses.forEach((dayStatus) => {
+    const explicitStatus = entries[dayStatus.day.value]?.status
+    if (explicitStatus) dayStatus.status = explicitStatus
   })
 
-  return computedEntries.slice(-dayCount)
+  return dayStatuses.slice(-dayCount)
 }
