@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react'
 import { createIndexedDbPersister } from 'tinybase/persisters/persister-indexed-db/with-schemas'
+import { create } from 'zustand'
 
 import { isErrorNamed } from '~/shared/lib'
 
@@ -17,7 +17,6 @@ export interface PersistenceErrorHandlers {
 const PERSISTER_IDLE = 0
 const PERSISTER_SAVING = 2
 
-let status: PersistenceStatus = 'loading'
 let started = false
 let isInitialLoad = true
 let initialLoadFailed = false
@@ -26,12 +25,11 @@ let errorDuringSave = false
 let changedWhileUnpersisted = false
 let handlers: PersistenceErrorHandlers | null = null
 
-const statusListeners = new Set<() => void>()
+const usePersistenceStore = create<{ status: PersistenceStatus }>()(() => ({ status: 'loading' }))
 
-const setStatus = (next: PersistenceStatus) => {
-  status = next
-  for (const listener of statusListeners) listener()
-}
+const getStatus = () => usePersistenceStore.getState().status
+
+const setStatus = (status: PersistenceStatus) => usePersistenceStore.setState({ status })
 
 const handleIgnoredError = (error: unknown) => {
   if (isInitialLoad) {
@@ -70,7 +68,7 @@ persister.addStatusListener((_, persisterStatus) => {
 })
 
 store.addDidFinishTransactionListener(() => {
-  if (status !== 'failed') return
+  if (getStatus() !== 'failed') return
 
   const [tableChanges, valueChanges] = store.getTransactionChanges()
   if (Object.keys(tableChanges).length > 0 || Object.keys(valueChanges).length > 0)
@@ -95,13 +93,8 @@ export const startPersistence = async (errorHandlers: PersistenceErrorHandlers) 
 }
 
 export const hasUnsavedChanges = () =>
-  status === 'failed'
+  getStatus() === 'failed'
     ? changedWhileUnpersisted
     : persister.getStatus() === PERSISTER_SAVING || saveFailed
 
-const subscribe = (listener: () => void) => {
-  statusListeners.add(listener)
-  return () => statusListeners.delete(listener)
-}
-
-export const usePersistenceStatus = () => useSyncExternalStore(subscribe, () => status)
+export const usePersistenceStatus = () => usePersistenceStore(({ status }) => status)

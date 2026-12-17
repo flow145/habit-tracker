@@ -2,6 +2,8 @@ import { useSyncExternalStore } from 'react'
 import ReconnectingWebSocket from 'reconnecting-websocket'
 import { createWsSynchronizer } from 'tinybase/synchronizers/synchronizer-ws-client/with-schemas'
 import { z } from 'zod'
+import { create } from 'zustand'
+import { createJSONStorage, persist } from 'zustand/middleware'
 
 import { usePersistenceStatus } from './persistence'
 import { store } from './store'
@@ -15,48 +17,46 @@ export interface SyncOptions {
 }
 
 const lastSyncSchema = z.object({ userId: z.string(), time: z.number() })
+const persistedSyncSchema = z.object({ lastSync: lastSyncSchema.nullable() })
 
 type LastSync = z.infer<typeof lastSyncSchema>
 
+interface SyncStore {
+  isConnected: boolean
+  lastSync: LastSync | null
+}
+
 const POLICY_VIOLATION = 1008
-const LAST_SYNC_KEY = 'lastSync'
 
 let syncedUserId: string | null = null
 let stopCurrentSync: (() => void) | null = null
-let isConnected = false
-let lastSync = readLastSync()
 
-const connectionListeners = new Set<() => void>()
-const lastSyncListeners = new Set<() => void>()
+const useSyncStore = create<SyncStore>()(
+  persist((): SyncStore => ({ isConnected: false, lastSync: null }), {
+    name: 'lastSync',
+    storage: createJSONStorage(() => localStorage),
+    partialize: ({ lastSync }) => ({ lastSync }),
+    merge: (persistedState, currentState) => {
+      const result = persistedSyncSchema.safeParse(persistedState)
+      return result.success ? { ...currentState, ...result.data } : currentState
+    },
+  }),
+)
 
-function readLastSync(): LastSync | null {
+const updateSyncStore = (state: Partial<SyncStore>) => {
   try {
-    const result = lastSyncSchema.safeParse(
-      JSON.parse(localStorage.getItem(LAST_SYNC_KEY) ?? 'null'),
-    )
-    if (result.success) return result.data
+    useSyncStore.setState(state)
   } catch (error) {
     console.error(error)
   }
-  return null
 }
 
-const setConnected = (next: boolean) => {
-  if (isConnected === next) return
-  isConnected = next
-  for (const listener of connectionListeners) listener()
+const setConnected = (isConnected: boolean) => {
+  if (useSyncStore.getState().isConnected === isConnected) return
+  updateSyncStore({ isConnected })
 }
 
-const setLastSync = (next: LastSync | null) => {
-  lastSync = next
-  try {
-    if (next) localStorage.setItem(LAST_SYNC_KEY, JSON.stringify(next))
-    else localStorage.removeItem(LAST_SYNC_KEY)
-  } catch (error) {
-    console.error(error)
-  }
-  for (const listener of lastSyncListeners) listener()
-}
+const setLastSync = (lastSync: LastSync | null) => updateSyncStore({ lastSync })
 
 export const clearLastSync = () => setLastSync(null)
 
@@ -80,13 +80,14 @@ export const startSync = (userId: string, { onRejected }: SyncOptions) => {
   if (userId === syncedUserId) return
   stopSync()
   syncedUserId = userId
+  const { lastSync } = useSyncStore.getState()
   if (lastSync && lastSync.userId !== userId) clearLastSync()
 
   const recordSync = () => setLastSync({ userId, time: Date.now() })
   // A received message proves an exchange with the server. A send counts only once the
   // server has accepted the connection; if it's lost, the reconnect pushes it again.
   const handleSend = () => {
-    if (isConnected) recordSync()
+    if (useSyncStore.getState().isConnected) recordSync()
   }
 
   const webSocket = new ReconnectingWebSocket(getSyncUrl(userId))
@@ -149,11 +150,6 @@ export const stopSync = () => {
   syncedUserId = null
 }
 
-const subscribeConnection = (listener: () => void) => {
-  connectionListeners.add(listener)
-  return () => connectionListeners.delete(listener)
-}
-
 const subscribeOnline = (listener: () => void) => {
   window.addEventListener('online', listener)
   window.addEventListener('offline', listener)
@@ -166,17 +162,12 @@ const subscribeOnline = (listener: () => void) => {
 export const useSyncStatus = (): SyncStatus => {
   const persistenceStatus = usePersistenceStatus()
   const isOnline = useSyncExternalStore(subscribeOnline, () => navigator.onLine)
-  const connected = useSyncExternalStore(subscribeConnection, () => isConnected)
+  const connected = useSyncStore(({ isConnected }) => isConnected)
 
   if (persistenceStatus === 'failed') return 'error'
   if (!isOnline) return 'offline'
   return connected ? 'connected' : 'connecting'
 }
 
-const subscribeLastSync = (listener: () => void) => {
-  lastSyncListeners.add(listener)
-  return () => lastSyncListeners.delete(listener)
-}
-
 export const useLastSyncTime = (): number | null =>
-  useSyncExternalStore(subscribeLastSync, () => lastSync?.time ?? null)
+  useSyncStore(({ lastSync }) => lastSync?.time ?? null)
