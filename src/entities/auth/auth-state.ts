@@ -2,7 +2,6 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { useShallow } from 'zustand/react/shallow'
 
-import { clearLastSync } from '~/shared/api'
 import { authClient } from '~/shared/auth'
 
 export type AuthState = { status: 'signedOut' } | { status: 'signedIn'; email: string }
@@ -37,10 +36,7 @@ const useAuthStore = create<AuthStore>()(
 const confirmSignedIn = ({ id, email }: User) =>
   useAuthStore.setState({ user: { id, email }, confirmedUserId: id })
 
-const confirmSignedOut = () => {
-  useAuthStore.setState({ user: null, confirmedUserId: null })
-  clearLastSync()
-}
+const confirmSignedOut = () => useAuthStore.setState({ user: null, confirmedUserId: null })
 
 /**
  * Applies one better-auth session update. Only a settled answer from the server changes
@@ -71,7 +67,12 @@ const selectAuthState = ({ user }: AuthStore) =>
 
 export const useAuthState = (): AuthState => useAuthStore(useShallow(selectAuthState))
 
-export const useConfirmedUserId = () => useAuthStore(({ confirmedUserId }) => confirmedUserId)
+export const getAuthUsers = () => {
+  const { user, confirmedUserId } = useAuthStore.getState()
+  return { rememberedUserId: user?.id ?? null, confirmedUserId }
+}
+
+export const subscribeToAuth = (listener: () => void) => useAuthStore.subscribe(listener)
 
 export const recheckSession = () => {
   sessionAtom.get().refetch()
@@ -94,6 +95,3 @@ export const deleteUser = async () => {
   if (!result.error) confirmSignedOut()
   return result
 }
-
-export const verifyDeletionOtp = (email: string, otp: string) =>
-  authClient.emailOtp.verifyEmail({ email, otp })

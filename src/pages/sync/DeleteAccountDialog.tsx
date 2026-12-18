@@ -2,15 +2,15 @@ import { Form } from '@base-ui/react/form'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { deleteUser, requestOtp as requestOtpEmail, verifyDeletionOtp } from '~/entities/auth'
-import { authErrors, OTP_LENGTH } from '~/shared/auth'
-import { useCountdown } from '~/shared/lib'
+import { deleteUser, OTP_LENGTH, useOtpChallenge } from '~/entities/auth'
+import { authErrors } from '~/shared/auth'
 import { Button } from '~/shared/ui/Button'
 import { Dialog } from '~/shared/ui/Dialog'
 import { OTPField } from '~/shared/ui/OTPField'
 import { showSnackbar } from '~/shared/ui/Snackbar'
 
 import styles from './DeleteAccountDialog.module.css'
+import { useOtpMessages } from './useOtpMessages'
 
 type DeleteStep = 'confirm' | 'otp'
 type DeleteErrors = Partial<Record<'otp', string>>
@@ -27,12 +27,15 @@ export const DeleteAccountDialog = ({ email, handle }: DeleteAccountDialogProps)
   const [otp, setOtp] = useState('')
   const [errors, setErrors] = useState<DeleteErrors>({})
   const [isDeletePending, setIsDeletePending] = useState(false)
-  const [isResendPending, setIsResendPending] = useState(false)
-  const [resendAvailableAt, setResendAvailableAt] = useState<Date | null>(null)
-  const resendSeconds = useCountdown(resendAvailableAt)
   const otpInputRef = useRef<HTMLInputElement>(null)
 
-  const isPending = isDeletePending || isResendPending
+  const { send, verify, isSending, resendSeconds } = useOtpChallenge({
+    email,
+    purpose: 'user-deletion',
+  })
+  const { validateOtp, reportVerifyError } = useOtpMessages()
+
+  const isPending = isDeletePending || isSending
 
   useEffect(() => {
     if (step === 'otp') otpInputRef.current?.focus()
@@ -49,38 +52,18 @@ export const DeleteAccountDialog = ({ email, handle }: DeleteAccountDialogProps)
     setErrors({})
   }
 
-  const validateOtp = (value: unknown) => {
-    const text = typeof value === 'string' ? value : ''
-    return text.length < OTP_LENGTH ? t('Sync.errors.otpIncomplete', { length: OTP_LENGTH }) : null
-  }
-
   const requestOtp = async () => {
-    try {
-      const result = await requestOtpEmail(email, 'email-verification')
-      if (result.status !== 'error') {
-        setResendAvailableAt(result.resendAvailableAt)
-        return true
-      }
-    } catch {}
-
-    showSnackbar(t('notifications.requestFailed'))
-    return false
+    const { status } = await send()
+    if (status === 'error') showSnackbar(t('notifications.requestFailed'))
+    return status === 'sent'
   }
 
   const verifyOtp = async () => {
-    const { error } = await verifyDeletionOtp(email, otp)
-    if (!error) return true
+    const { status, error } = await verify(otp)
+    if (status !== 'error') return status === 'verified'
 
-    if (error.code === authErrors.INVALID_OTP) {
-      setErrors({ otp: t('Sync.errors.otpInvalid') })
-    } else if (error.code === authErrors.OTP_EXPIRED) {
-      setErrors({ otp: t('Sync.errors.otpExpired') })
-    } else if (error.code === authErrors.TOO_MANY_ATTEMPTS) {
-      showSnackbar(t('Sync.errors.otpTooManyAttempts'))
-    } else {
-      showSnackbar(t('notifications.requestFailed'))
-    }
-
+    const message = reportVerifyError(error)
+    if (message) setErrors({ otp: message })
     return false
   }
 
@@ -120,15 +103,10 @@ export const DeleteAccountDialog = ({ email, handle }: DeleteAccountDialogProps)
   }
 
   const handleResend = async () => {
-    if (isPending) return
-    setIsResendPending(true)
-
     if (await requestOtp()) {
       setErrors({})
       otpInputRef.current?.focus()
     }
-
-    setIsResendPending(false)
   }
 
   return (
@@ -167,7 +145,7 @@ export const DeleteAccountDialog = ({ email, handle }: DeleteAccountDialogProps)
             <Button
               type='button'
               variant='ghost'
-              loading={isResendPending}
+              loading={isSending}
               disabled={isPending || resendSeconds > 0}
               onClick={handleResend}
             >
@@ -182,12 +160,7 @@ export const DeleteAccountDialog = ({ email, handle }: DeleteAccountDialogProps)
                 {t('Sync.cancel')}
               </Button>
             </Dialog.Close>
-            <Button
-              type='submit'
-              color='danger'
-              loading={isDeletePending}
-              disabled={isResendPending}
-            >
+            <Button type='submit' color='danger' loading={isDeletePending} disabled={isSending}>
               {t('shared.delete')}
             </Button>
           </div>

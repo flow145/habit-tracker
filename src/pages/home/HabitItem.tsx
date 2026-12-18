@@ -1,27 +1,26 @@
 import { Meter } from '@base-ui/react/meter'
 import { clsx } from 'clsx'
 import { Check, ChevronRight, Squircle } from 'lucide-react'
-import { type ReactElement, useMemo } from 'react'
+import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'wouter'
 
 import {
-  type ComputedEntry,
-  type ComputedStatus,
   getNextStatus,
+  type Status,
   toggleDay,
+  useDayStatuses,
   useHabit,
-  useHabitData,
+  useHabitStrength,
 } from '~/entities/habit'
 import { EntityNotFoundError } from '~/shared/api'
-import { Day } from '~/shared/lib'
+import type { Day, DayRange } from '~/shared/lib'
 import { showSnackbar } from '~/shared/ui/Snackbar'
 
 import styles from './HabitItem.module.css'
 import SquircleCheckIcon from './squircle-check.svg'
-import type { DayRange } from './types'
 
-const STATUS_CONFIG: Record<ComputedStatus, { icon: ReactElement; i18nKey: ComputedStatus }> = {
+const STATUS_CONFIG: Record<Status, { icon: ReactElement; i18nKey: Status }> = {
   complete: { icon: <Check />, i18nKey: 'complete' },
   incomplete: { icon: <Squircle />, i18nKey: 'incomplete' },
   'not-required': { icon: <SquircleCheckIcon />, i18nKey: 'not-required' },
@@ -35,20 +34,8 @@ export interface HabitItemProps {
 export const HabitItem = ({ habitId, range }: HabitItemProps) => {
   const { t } = useTranslation()
   const habit = useHabit(habitId)
-  const { computedEntries, strengths } = useHabitData(habitId)
-  const strength = Math.round((strengths.at(-1) ?? 0) * 100)
-  const start = range.start.value
-  const end = range.end.value
-
-  const computedEntriesInRange = useMemo(() => {
-    // Full history contains consecutive days in chronological order.
-    const firstDay = computedEntries[0]?.day
-
-    return Day.eachDayOfInterval(new Day(start), new Day(end)).map<ComputedEntry>((day) => {
-      const entry = firstDay && computedEntries[day.differenceInDays(firstDay)]
-      return entry ?? { day, status: 'incomplete' }
-    })
-  }, [computedEntries, start, end])
+  const dayStatuses = useDayStatuses(habitId, range)
+  const strength = useHabitStrength(habitId)
 
   if (!habit) return null
 
@@ -83,7 +70,7 @@ export const HabitItem = ({ habitId, range }: HabitItemProps) => {
         <ChevronRight className={styles.chevron} />
       </Link>
       <ol className={styles.dayList}>
-        {computedEntriesInRange.map(({ day, status }) => {
+        {dayStatuses.map(({ day, status }) => {
           const nextStatus = getNextStatus(status)
           const isMuted = status === 'incomplete' || status === 'not-required'
           const { icon, i18nKey } = STATUS_CONFIG[status]

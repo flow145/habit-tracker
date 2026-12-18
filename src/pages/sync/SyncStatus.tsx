@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { signOut } from '~/entities/auth'
-import { type SyncStatus as Status, useLastSyncTime, useSyncStatus } from '~/shared/api'
+import { type SyncStatus as Status, useLastSyncTime, useSyncStatus } from '~/features/sync'
 import { Path } from '~/shared/routes'
 import { Badge, type BadgeVariant } from '~/shared/ui/Badge'
 import { Button } from '~/shared/ui/Button'
