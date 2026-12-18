@@ -2,14 +2,14 @@ import { Form } from '@base-ui/react/form'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { deleteUser, OTP_LENGTH, useOtpChallenge } from '~/entities/auth'
-import { authErrors } from '~/shared/auth'
+import { authErrors, deleteUser, OTP_LENGTH } from '~/shared/auth'
 import { Button } from '~/shared/ui/Button'
 import { Dialog } from '~/shared/ui/Dialog'
 import { OTPField } from '~/shared/ui/OTPField'
 import { showSnackbar } from '~/shared/ui/Snackbar'
 
 import styles from './DeleteAccountDialog.module.css'
+import { useOtpChallenge } from './otp-challenge'
 import { useOtpMessages } from './useOtpMessages'
 
 type DeleteStep = 'confirm' | 'otp'

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 
-import { OTP_LENGTH, useOtpChallenge } from '~/entities/auth'
+import { OTP_LENGTH } from '~/shared/auth'
 import { Path } from '~/shared/routes'
 import { Button } from '~/shared/ui/Button'
 import { Layout } from '~/shared/ui/Layout'
@@ -13,6 +13,7 @@ import { OTPField } from '~/shared/ui/OTPField'
 import { showSnackbar } from '~/shared/ui/Snackbar'
 import { TextField } from '~/shared/ui/TextField'
 
+import { useOtpChallenge } from './otp-challenge'
 import styles from './Sync.module.css'
 import { useOtpMessages } from './useOtpMessages'
 

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
-import { useAuthState } from '~/entities/auth'
+import { useAuthState } from '~/shared/auth'
 import { usePageTitle } from '~/shared/lib'
 
 import { SignInForm } from './SignInForm'

@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next'
 
-import { OTP_LENGTH, type OtpVerifyError } from '~/entities/auth'
+import { OTP_LENGTH } from '~/shared/auth'
 import { showSnackbar } from '~/shared/ui/Snackbar'
+
+import type { OtpVerifyError } from './otp-challenge'
 
 export const useOtpMessages = () => {
   const { t } = useTranslation()

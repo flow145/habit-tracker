@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
-import { getAuthUsers, recheckSession, subscribeToAuth } from '~/entities/auth'
 import { getPersistenceStatus, store, subscribeToPersistenceStatus } from '~/shared/api'
+import { getAuthUsers, recheckSession, subscribeToAuth } from '~/shared/auth'
 
 import { createSync } from './sync'
 

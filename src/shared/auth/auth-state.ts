@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { useShallow } from 'zustand/react/shallow'
 
-import { authClient } from '~/shared/auth'
+import { authClient } from './client'
 
 export type AuthState = { status: 'signedOut' } | { status: 'signedIn'; email: string }
 
