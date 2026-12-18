@@ -1,9 +1,11 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { entryToRow, getEntryRowId, type Habit, habitToRow, store } from '~/shared/api'
+import { type Habit, store } from '~/shared/api'
 import type { Day } from '~/shared/lib'
 import { date, day } from '~/shared/tests'
+
+import { entryToRow, getEntryRowId, habitToRow } from './mapping'
 import { makeEntry, makeHabit } from './testUtils'
 import { useDayStatuses, useHabitStrength } from './useDayStatuses'
 

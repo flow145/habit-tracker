@@ -1,28 +1,24 @@
 import type { PartialRow } from 'tinybase/with-schemas'
 import { z } from 'zod'
 
-import type { DayString } from '~/shared/lib'
-
 import {
   type Entry,
+  type EntryRow,
   EXPLICIT_STATUSES,
   HABIT_COLORS,
   type Habit,
+  type HabitRow,
   INTERVAL_UNITS,
-  type IntervalUnit,
   type Schedule,
-} from './model'
-import type { EntryRow, HabitRow, TablesSchema } from './schema'
+  type TablesSchema,
+} from '~/shared/api'
+import type { DayString } from '~/shared/lib'
+
+import { getMaxFrequency } from './schedule'
 
 // Merged data can bring back a deleted row with only some cells, so rows read
 // from the store are treated as partial and rejected when incomplete.
 type StoredRow<TableId extends keyof TablesSchema> = PartialRow<TablesSchema, TableId>
-
-const MAX_DAYS_PER_INTERVAL_UNIT: Record<IntervalUnit, number> = {
-  days: 1,
-  weeks: 7,
-  months: 31,
-}
 
 // Strict, because unknown keys come from a newer app version, and evaluating
 // the schedule without them would ignore part of its meaning.
@@ -33,8 +29,7 @@ export const scheduleSchema = z
     intervalUnit: z.enum(INTERVAL_UNITS),
   })
   .refine(
-    ({ frequency, interval, intervalUnit }) =>
-      frequency <= interval * MAX_DAYS_PER_INTERVAL_UNIT[intervalUnit],
+    ({ frequency, interval, intervalUnit }) => frequency <= getMaxFrequency(interval, intervalUnit),
     { message: 'Frequency exceeds the interval length' },
   ) satisfies z.ZodType<Schedule>
 

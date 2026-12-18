@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import type { Entry, Habit } from '~/shared/api'
 import type { DayString } from '~/shared/lib'
 
 import {
@@ -10,7 +11,6 @@ import {
   rowToHabit,
   scheduleSchema,
 } from './mapping'
-import type { Entry, Habit } from './model'
 
 const habit: Habit = {
   id: 'habit-1',

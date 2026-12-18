@@ -5,18 +5,15 @@ import {
   createHabitStore,
   ENTRIES_BY_HABIT_ID,
   EntityNotFoundError,
-  entryToRow,
-  getEntryRowId,
   type Habit,
   type HabitIndexes,
   type HabitStore,
-  habitToRow,
-  rowToHabit,
   tablesSchema,
 } from '~/shared/api'
 import { date, day } from '~/shared/tests'
 
 import { createHabitActions } from './actions'
+import { entryToRow, getEntryRowId, habitToRow, rowToHabit } from './mapping'
 import { makeEntry, makeHabit } from './testUtils'
 
 const createTestActions = (

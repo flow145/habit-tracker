@@ -5,13 +5,13 @@ import {
   type Entry,
   type Habit,
   indexes,
-  rowToEntry,
-  rowToHabit,
   store,
   useRow,
   useSliceRowIds,
   useTable,
 } from '~/shared/api'
+
+import { rowToEntry, rowToHabit } from './mapping'
 
 export type EntriesByDay = Record<string, Entry>
 
