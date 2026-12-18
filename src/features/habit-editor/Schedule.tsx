@@ -4,14 +4,12 @@ import { clsx } from 'clsx'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { getMaxFrequency } from '~/entities/habit'
 import type { IntervalUnit, Schedule as ISchedule } from '~/shared/api'
 import { NumberField } from '~/shared/ui/NumberField'
 import { Select, type SelectItem } from '~/shared/ui/Select'
 
 import styles from './Schedule.module.css'
-
-const DAYS_IN_WEEK = 7
-const DAYS_IN_MONTH = 31
 
 export interface ScheduleProps {
   value: ISchedule
@@ -29,12 +27,6 @@ interface ScheduleDraft {
   frequency?: number | null
   interval?: number | null
   intervalUnit?: IntervalUnit
-}
-
-const toIntervalDays = (interval: number, intervalUnit: IntervalUnit): number => {
-  if (intervalUnit === 'months') return interval * DAYS_IN_MONTH
-  if (intervalUnit === 'weeks') return interval * DAYS_IN_WEEK
-  return interval
 }
 
 const toInteger = (value: number | null): number | null =>
@@ -77,7 +69,7 @@ export const Schedule = ({ value, onValueChange, disabled, className }: Schedule
     const frequency = formValues.frequency as number | null
     const interval = (formValues.interval as number | null) ?? state.interval ?? 1
     const intervalUnit = (formValues.intervalUnit as IntervalUnit) ?? state.intervalUnit
-    const max = toIntervalDays(interval, intervalUnit)
+    const max = getMaxFrequency(interval, intervalUnit)
 
     return frequency !== null && frequency > max
       ? t('Schedule.errors.frequencyOverInterval', { count: max })

@@ -1,13 +1,5 @@
 export { EntityNotFoundError } from './errors'
 export {
-  entryToRow,
-  getEntryRowId,
-  habitToRow,
-  rowToEntry,
-  rowToHabit,
-  scheduleSchema,
-} from './mapping'
-export {
   type Entry,
   EXPLICIT_STATUSES,
   type ExplicitStatus,

@@ -3,18 +3,16 @@ import { v7 as uuidv7 } from 'uuid'
 import {
   ENTRIES_BY_HABIT_ID,
   EntityNotFoundError,
-  entryToRow,
-  getEntryRowId,
   type HabitColor,
   type HabitIndexes,
   type HabitStore,
-  habitToRow,
   indexes,
-  rowToHabit,
   type Schedule,
   store,
 } from '~/shared/api'
 import type { Day } from '~/shared/lib'
+
+import { entryToRow, getEntryRowId, habitToRow, rowToHabit } from './mapping'
 
 export interface HabitActionDependencies {
   store: HabitStore

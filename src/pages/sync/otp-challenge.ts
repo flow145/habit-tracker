@@ -1,10 +1,8 @@
 import { useRef, useState } from 'react'
 import { z } from 'zod'
 
-import { authClient, authErrors } from '~/shared/auth'
+import { authClient, authErrors, signIn } from '~/shared/auth'
 import { useCountdown } from '~/shared/lib'
-
-import { signIn } from './auth-state'
 
 const OTP_RESEND_COOLDOWN = 'OTP_RESEND_COOLDOWN'
 

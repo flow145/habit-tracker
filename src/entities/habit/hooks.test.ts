@@ -1,10 +1,11 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { entryToRow, getEntryRowId, habitToRow, store } from '~/shared/api'
+import { store } from '~/shared/api'
 import { date, day } from '~/shared/tests'
 
 import { useHabit, useHabitEntries, useHabits } from './hooks'
+import { entryToRow, getEntryRowId, habitToRow } from './mapping'
 import { makeEntry, makeHabit } from './testUtils'
 
 // The hooks read the app's store, so each test starts from an empty one.
