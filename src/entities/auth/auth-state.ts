@@ -95,6 +95,3 @@ export const deleteUser = async () => {
   if (!result.error) confirmSignedOut()
   return result
 }
-
-export const verifyDeletionOtp = (email: string, otp: string) =>
-  authClient.emailOtp.verifyEmail({ email, otp })

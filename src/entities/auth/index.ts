@@ -1,12 +1,19 @@
+export { OTP_LENGTH } from '~/shared/auth'
 export {
   type AuthState,
   deleteUser,
   getAuthUsers,
   recheckSession,
-  signIn,
   signOut,
   subscribeToAuth,
   useAuthState,
-  verifyDeletionOtp,
 } from './auth-state'
-export { type OtpRequestResult, requestOtp } from './otp-request'
+export {
+  type OtpChallengeOptions,
+  type OtpPurpose,
+  type OtpSendError,
+  type OtpSendResult,
+  type OtpVerifyError,
+  type OtpVerifyResult,
+  useOtpChallenge,
+} from './otp-challenge'
