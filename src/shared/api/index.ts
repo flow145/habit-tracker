@@ -19,10 +19,12 @@ export {
   type Schedule,
 } from './model'
 export {
+  getPersistenceStatus,
   hasUnsavedChanges,
   type PersistenceErrorHandlers,
   type PersistenceStatus,
   startPersistence,
+  subscribeToPersistenceStatus,
   usePersistenceStatus,
 } from './persistence'
 export { type EntryRow, type HabitRow, type TablesSchema, tablesSchema } from './schema'
@@ -37,12 +39,3 @@ export {
   useSliceRowIds,
   useTable,
 } from './store'
-export {
-  clearLastSync,
-  type SyncOptions,
-  type SyncStatus,
-  startSync,
-  stopSync,
-  useLastSyncTime,
-  useSyncStatus,
-} from './sync'

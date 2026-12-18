@@ -10,7 +10,6 @@ import { Path } from '~/shared/routes'
 import { SnackbarProvider } from '~/shared/ui/Snackbar'
 
 import { PersistenceStarter } from './PersistenceStarter'
-import { SyncStarter } from './SyncStarter'
 import { ThemeSynchronizer } from './ThemeSynchronizer'
 import { viewTransitionHandler } from './viewTransitions'
 
@@ -18,7 +17,6 @@ export const App = () => {
   return (
     <SnackbarProvider>
       <PersistenceStarter />
-      <SyncStarter />
       <ThemeSynchronizer />
       <Router aroundNav={viewTransitionHandler}>
         <Switch>

@@ -97,4 +97,9 @@ export const hasUnsavedChanges = () =>
     ? changedWhileUnpersisted
     : persister.getStatus() === PERSISTER_SAVING || saveFailed
 
+export const getPersistenceStatus = getStatus
+
+export const subscribeToPersistenceStatus = (listener: () => void) =>
+  usePersistenceStore.subscribe(listener)
+
 export const usePersistenceStatus = () => usePersistenceStore(({ status }) => status)
